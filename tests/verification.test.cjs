@@ -76,7 +76,7 @@ test('explicit decisions, reason retention, recheck and stale confirmation guard
   editMarkdown(d, d.md + '\n');
   editMarkdown(d, demoMarkdown);
   assert.equal(reviewLabel(d), 'Changes since approval');
-  assert(!d.synced);
+  assert(d.synced); // Review logic no longer owns the legacy delivery flag.
   assert.equal(d.review.approval.revision, 1);
   assert.equal(d.revision, 3);
   assert(d.findings.every((f) => f.status === 'needs-recheck'));

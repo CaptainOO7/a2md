@@ -3,8 +3,20 @@ const fs = require('fs'),
   assert = require('assert/strict');
 const path = require('node:path');
 const suite = process.argv[2];
-if (!['review', 'interaction', 'gallery', 'verification', 'review-gallery'].includes(suite))
-  throw Error('Choose review, interaction, gallery, verification or review-gallery');
+if (
+  ![
+    'review',
+    'interaction',
+    'gallery',
+    'verification',
+    'review-gallery',
+    'delivery',
+    'delivery-gallery',
+  ].includes(suite)
+)
+  throw Error(
+    'Choose review, interaction, gallery, verification, review-gallery, delivery or delivery-gallery',
+  );
 const rootDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'a2md-test-'));
 process.chdir(rootDir);
 fs.mkdirSync('shots');
@@ -42,6 +54,13 @@ chrome.stdio[4].setEncoding('utf8').on('data', (d) => {
   buf = msgs.pop();
   for (let m of msgs) {
     let o = JSON.parse(m);
+    if (
+      o.method === 'Network.requestWillBeSent' &&
+      !['http://127.0.0.1:8000/', 'data:', 'blob:'].some((prefix) =>
+        o.params.request.url.startsWith(prefix),
+      )
+    )
+      throw Error('Unexpected external request');
     if (o.method === 'Runtime.exceptionThrown') {
       console.error(o.params.exceptionDetails);
       process.exitCode = 1;
@@ -100,6 +119,7 @@ async function click(action) {
   let { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   sid = (await call('Target.attachToTarget', { targetId, flatten: true })).sessionId;
   await call('Runtime.enable');
+  if (suite.startsWith('delivery')) await call('Network.enable');
   await size(1920, 1080);
   await open();
 

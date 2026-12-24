@@ -166,7 +166,6 @@ function createResult(run, item) {
     pages: item.pages,
     md,
     sourceMD: md,
-    synced: false,
     reviewed: false,
   };
   // Keep the current document selected while new results enter Recent documents.
@@ -583,7 +582,8 @@ function runView(run) {
       : '';
   const actions = activeRun
     ? btn('Cancel remaining', 'close', 'cancelall')
-    : btn('New conversion', 'plus', 'new') +
+    : (first && n.total > 1 ? btn('Sync selected', 'upload', 'deliver:' + run.id) : '') +
+      btn('New conversion', 'plus', 'new') +
       (first ? btn('Review first document', 'right', 'review:' + first.reviewId, 'primary') : '');
   return (
     '<div class="flow"><section class="flow-inner"><div class="flow-title"><div><h1>' +
@@ -731,6 +731,6 @@ for (const type of ['dragover', 'drop', 'dragleave'])
     $('#intake').classList.toggle('drag', type === 'dragover');
     if (type === 'drop') addFiles(event.dataTransfer.files);
   });
-if (selectedRun) save();
+if (selectedRun || restored) save();
 $('#storage-warning').hidden = !storageFailed;
 render();

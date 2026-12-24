@@ -50,7 +50,7 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   );
   await open();
   await check(
-    'selectedRun.items[1].status==="interrupted"&&D().md==="旧 edits"&&D().synced&&reviewLabel(D())==="Not reviewed"&&D().revision===1',
+    'selectedRun.items[1].status==="interrupted"&&D().md==="旧 edits"&&D().legacySync&&!currentCopy(D())&&reviewLabel(D())==="Not reviewed"&&D().revision===1',
   );
   await click('review:existing');
   await click('inspect');
@@ -65,9 +65,9 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await check('!approvedNow(D())&&document.activeElement.dataset.action==="approve"');
   await click('approve');
   await confirm();
-  await check('approvedNow(D())&&D().synced');
+  await check('approvedNow(D())&&D().legacySync&&!currentCopy(D())');
   await edit('plain');
-  await check('!approvedNow(D())&&!D().synced&&reviewLabel(D())==="Changes since approval"');
+  await check('!approvedNow(D())&&!currentCopy(D())&&reviewLabel(D())==="Changes since approval"');
   await click('tool:outline');
   await check('!$(".outline-link")');
   const text =
@@ -95,7 +95,7 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await check('document.activeElement.dataset.line==="85"');
   await click('approve');
   await confirm();
-  await check('approvedNow(D())&&!D().synced');
+  await check('approvedNow(D())&&!currentCopy(D())');
   await open();
   await check('approvedNow(D())&&D().md.includes("段落")&&D().runId==="prior"');
   console.log(
@@ -114,7 +114,7 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await check('approvedNow(D())&&D().id==="existing"&&!!scheduler.current');
   await press('.run-entry');
   await press('.item:first-child button');
-  await check('D().verificationDemo && !D().synced && !D().review.started');
+  await check('D().verificationDemo && !currentCopy(D()) && !D().review.started');
   await click('inspect');
   await click('start-review');
   await click('tool:findings');
@@ -203,7 +203,7 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await confirm();
   await click('approve');
   await confirm();
-  await check('approvedNow(D()) && !D().synced && !blockers(D()).length');
+  await check('approvedNow(D()) && !currentCopy(D()) && !blockers(D()).length');
   const id = await js('D().id');
   await click('wrap');
   await click('mode:three');

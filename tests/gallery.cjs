@@ -68,14 +68,14 @@ module.exports = async ({ js, call, wait, size, shot, open, click, assert, fs })
   await js(`$('#editor').value+=' edited';$('#editor').dispatchEvent(new Event('input'))`);
   await press('.batch-back');
   await press('.item:nth-child(3) button');
-  await ok('D().md.endsWith(" edited") && !D().synced');
+  await ok('D().md.endsWith(" edited") && !currentCopy(D())');
   await click('new');
   await click('sample');
   await click('convert');
   await until('selectedRun.items[0].percent>=40');
   await capture('05-scanning');
   await until('stage==="review"');
-  await ok('mode==="split"&&!D().synced');
+  await ok('mode==="split"&&!currentCopy(D())');
   await click('new');
   await click('sample');
   await file(['Field observations.pdf']);
