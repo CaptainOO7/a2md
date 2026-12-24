@@ -4,7 +4,11 @@ A desktop-first, single-page document workspace for transforming PDFs, presentat
 
 ## Status
 
-**v0.2.0-ui-prototype** — visual refinement for UI review. Document conversion and cloud synchronization are simulated. No backend, API keys, actual extraction, or cloud uploads are implemented.
+**V0.3.0 UI prototype** (`v0.3.0-ui-prototype`) is the approved baseline for single-document and batch conversion. See the [acceptance record](docs/import-conversion-design.md#v030-release-acceptance).
+
+Choose **New document** to prepare one or more files. Add **Failure demo** alongside **Try a sample** to test partial success and retry. See [Import and conversion](docs/import-conversion-design.md) for recovery rules and reproducible tests.
+
+Document conversion and cloud synchronization are simulated. No backend, API keys, actual extraction, or cloud uploads are implemented.
 
 ## Run locally
 
@@ -19,7 +23,7 @@ Open http://127.0.0.1:8000/. No dependencies or build command are required.
 ## Prototype
 
 - Import or drop PDF, PPT/PPTX, and image files; try a sample.
-- Observe simulated conversion progress and cancel if desired.
+- Reorder files, convert sequentially, cancel or retry individual files and return to prior sessions in History.
 - Review source and Markdown in a resizable workspace; edit, preview, copy, or download Markdown.
 - Explore document history and simulated cloud synchronization.
 - Browser-local demo state persists across reloads; imported file object URLs do not.

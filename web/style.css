@@ -1207,7 +1207,7 @@ button:disabled {
   overflow: auto;
 }
 #percent,
-.app:has(.processing-wrap) .status .icon {
+.app:has(#meter) .status .icon {
   color: var(--cyan);
 }
 .switching {
@@ -1417,4 +1417,427 @@ button:disabled {
     gap: 4px;
     font-size: 11px;
   }
+}
+
+/* Hybrid import and conversion */
+:root {
+  --error: #ff989e;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#storage-warning {
+  position: fixed;
+  bottom: 26px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  background: var(--up);
+  color: var(--warning);
+  padding: 6px;
+  z-index: 5;
+}
+.flow {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  padding: clamp(24px, 5vh, 60px) clamp(16px, 4vw, 64px);
+}
+.flow-inner {
+  margin: auto;
+  width: min(100%, 920px);
+  min-width: 0;
+  padding-bottom: 4vh;
+}
+.empty-import {
+  max-width: 800px;
+}
+.flow h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.24;
+  letter-spacing: -0.8px;
+}
+.flow h1:focus,
+.main h1:focus {
+  outline: none;
+}
+.flow p {
+  color: var(--secondary);
+  line-height: 1.55;
+  margin: 8px 0 0;
+}
+.flow-title,
+.flow-actions,
+.queue-title,
+.meter-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.flow-title {
+  margin-bottom: 26px;
+}
+.transform,
+.route,
+.md-mark,
+.tools,
+.state,
+.output,
+.examples,
+.run-actions,
+.counts,
+.local-note,
+.text-btn,
+.issue,
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.transform {
+  gap: 5px;
+}
+.transform .fileglyph {
+  width: 29px;
+  height: 35px;
+}
+.route {
+  color: var(--accent);
+  gap: 0;
+}
+.route:before {
+  content: '';
+  width: 25px;
+  border-top: 1px dashed var(--accent);
+  margin-right: -5px;
+}
+.md-mark {
+  color: var(--accent);
+  background: var(--active);
+  border: 1px solid color-mix(in srgb, var(--primary) 44%, var(--line));
+  font:
+    600 14px ui-monospace,
+    monospace;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 6px;
+}
+.flow .drop {
+  min-height: 260px;
+  gap: 12px;
+}
+.drag .drop,
+.drag .items {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+.flow small,
+.local-note,
+.order,
+.state,
+.finished {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.flow-actions {
+  margin-top: 20px;
+}
+.examples,
+.run-actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.run-actions {
+  margin-left: auto;
+}
+.text-btn {
+  color: var(--secondary);
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 8px;
+}
+.text-btn:hover,
+.archives button:hover {
+  background: var(--up);
+  color: var(--text);
+}
+.local-note {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.local-note .icon {
+  width: 15px;
+}
+.queue-title {
+  margin-bottom: 12px;
+}
+.items {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.item {
+  padding: 16px 18px;
+  gap: 14px;
+  min-height: 78px;
+}
+.item + .item {
+  border-top: 1px solid var(--line);
+}
+.item.processing {
+  background: color-mix(in srgb, var(--cyan) 4%, var(--panel));
+  box-shadow: inset 2px 0 var(--cyan);
+}
+.item .fileglyph {
+  width: 32px;
+  height: 38px;
+}
+.order {
+  font-variant-numeric: tabular-nums;
+  min-width: 16px;
+  text-align: center;
+}
+.file-meta,
+.issue > div {
+  min-width: 0;
+  flex: 1;
+}
+.file-meta strong,
+.output strong,
+.issue strong,
+.archives strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 550;
+}
+.file-meta small,
+.issue small {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.output {
+  width: 27%;
+  color: var(--secondary);
+}
+.output strong {
+  font-size: 13px;
+  font-weight: 400;
+}
+.output .icon {
+  color: var(--muted);
+}
+.tools {
+  gap: 1px;
+}
+.tools button,
+.run-entry,
+.batch-back {
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.tools .secondary {
+  min-width: 85px;
+}
+.state {
+  font-weight: 500;
+  gap: 5px;
+}
+.state .icon {
+  width: 15px;
+}
+.good,
+.step.good {
+  color: var(--green);
+}
+.busy,
+.step.busy {
+  color: var(--cyan);
+}
+.bad,
+.flow .bad,
+.issue {
+  color: var(--error);
+}
+.issue {
+  border: 1px solid color-mix(in srgb, var(--error) 30%, var(--line));
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--error) 4%, var(--panel));
+  gap: 12px;
+  margin-top: 10px;
+}
+.issue small {
+  color: var(--secondary);
+}
+.counts {
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  color: var(--secondary);
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.counts b {
+  font-variant-numeric: tabular-nums;
+  margin-right: 3px;
+}
+.finished {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--secondary);
+}
+.meter-label {
+  font-size: 12px;
+  color: var(--secondary);
+  margin: 8px 0 6px;
+  gap: 4px;
+}
+#meter {
+  appearance: none;
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+  accent-color: var(--cyan);
+  height: 5px;
+}
+#meter::-webkit-progress-bar {
+  background: var(--line);
+}
+#meter::-webkit-progress-value {
+  background: var(--cyan);
+  transition: width 0.18s linear;
+}
+.single-run {
+  max-width: 510px;
+}
+.single-run .filename {
+  font-weight: 500;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.single-run .meter-label {
+  margin-top: 24px;
+  font-size: 14px;
+}
+.single-run .steps {
+  border-block: 1px solid var(--line);
+  padding: 20px 0;
+  gap: 16px;
+}
+.scan-doc i.lit {
+  opacity: 1;
+  background: var(--cyan);
+}
+.archives {
+  margin-bottom: 20px;
+  color: var(--secondary);
+}
+.archives summary {
+  cursor: pointer;
+}
+.archives button {
+  width: 100%;
+  display: flex;
+  padding: 10px;
+  gap: 10px;
+  text-align: left;
+  flex-wrap: wrap;
+}
+.toast {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1080px) {
+  .flow {
+    padding: 28px 16px;
+  }
+  .item {
+    gap: 9px;
+    padding: 12px;
+  }
+  .transform {
+    display: none;
+  }
+  .top .crumb {
+    display: none;
+  }
+  .output {
+    width: 23%;
+  }
+  .tools .iconbtn {
+    padding: 5px;
+  }
+}
+@media (max-width: 700px) {
+  .item {
+    flex-wrap: wrap;
+  }
+  .file-meta {
+    flex-basis: 55%;
+  }
+  .output {
+    width: 100%;
+  }
+  .tools {
+    margin-left: auto;
+  }
+  .flow h1 {
+    font-size: 22px;
+  }
+  .flow-title {
+    gap: 8px;
+  }
+  .flow {
+    padding: 20px 10px;
+  }
+  .flow-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .examples {
+    gap: 4px;
+  }
+  .examples button,
+  .run-actions button {
+    font-size: 12px;
+  }
+  .top:has(.run-entry) .prototype {
+    font-size: 0;
+    gap: 0;
+  }
+  .run-entry .icon,
+  .batch-back .icon {
+    display: none;
+  }
+  .viewbar:has(.batch-back) {
+    flex-wrap: wrap;
+    height: auto;
+    flex: none;
+  }
+  .batch-back {
+    margin-bottom: 3px;
+  }
+}
+
+.app:has(.flow:not(:has(#meter))) .status .icon {
+  color: var(--muted);
 }
