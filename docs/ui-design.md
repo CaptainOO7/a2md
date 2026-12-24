@@ -95,3 +95,15 @@ Hover uses 120 ms, press 80 ms, sidebar width 200 ms, view changes 180 ms and co
 5. Tab through controls and check focus rings, filename hints, modal Escape and reduced motion.
 
 Markdown rendering supports a limited subset. Visual verification targets Chrome. PDF controls and rendering depend on the browser. The prototype does not provide real conversion, authentication, uploads or permanent source storage.
+
+## V0.2.0 visual acceptance
+
+The project owner reviewed all ten screenshots and approved implementation `4ffd6e2f654eb87909ba01bbac6716cdb045d975` as the visual design baseline. The owner's subjective rating was **8.5/10**, up from **7.3/10** for V0.1.0.
+
+| Review area | Decision |
+| --- | --- |
+| Default split, collapsed sidebar, three panes and rendered Markdown | Accepted |
+| Import, conversion visualization and cloud synchronization dialog | Accepted |
+| Laptop (1280×800) and tablet (768×1024) layouts | Acceptable. Further responsive refinements are deferred and do not block this milestone. |
+
+Chrome functional regression checks passed. The copy check verified the Markdown payload using a clipboard substitute. Safari and Firefox remain unverified. This approval covers the frontend prototype only. Document conversion and cloud synchronization remain simulated.
