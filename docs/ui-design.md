@@ -39,7 +39,7 @@ The 48 px header contains the brand, navigation toggle, workspace settings and a
 
 The document title and actions use a 64 px row followed by a 36 px layout toolbar. Desktop panels have 16 px outer spacing, 8 px corners, 40 px headers and 32 px footers. Drag the 10 px separators or focus one and use Left/Right to adjust the proportions. Pane contents scroll independently.
 
-V0.4.0 is pending visual and interaction acceptance. The [review and verification design](review-verification-design.md) extends the approved shell with a review status, Mark reviewed and an optional Verify inspector. The inspector docks on wide displays and overlays three-pane and constrained layouts. Navigation defaults to collapsed on laptops. At 900 CSS pixels and below, Source, Markdown and Preview switch the active panel without replacing the preferred desktop layout.
+The owner [accepted the V0.4.0 hybrid review experience](review-verification-design.md#v040-release-acceptance). The [review and verification design](review-verification-design.md) extends the approved shell with a review status, Mark reviewed and an optional Verify inspector. The inspector docks on wide displays and overlays three-pane and constrained layouts. Navigation defaults to collapsed on laptops. At 900 CSS pixels and below, Source, Markdown and Preview switch the active panel without replacing the preferred desktop layout.
 
 ## Workflow
 

@@ -292,27 +292,29 @@ function closeInspector() {
 }
 function confirmReview(kind, f, trigger) {
   const doc = D(),
-    revision = doc.revision;
+    revision = doc.revision,
+    findingId = f?.id;
   const approve = kind === 'approve',
     dismiss = kind === 'dismiss-finding';
   const heading = approve
     ? 'Approve revision ' + revision + '?'
     : dismiss
       ? 'Dismiss finding'
-      : 'Mark finding resolved?';
+      : 'Resolve finding';
   const text = approve
     ? `You are accepting the current Markdown for ${esc(doc.output)}. ${doc.verificationDemo ? 'The findings were simulated.' : 'No automated verification was performed.'} This does not certify accuracy or source correspondence.${doc.imported && !doc.url ? ' The original source is unavailable.' : ''}`
-    : esc(f.title) +
-      ' · ' +
-      (dismiss
-        ? 'Record why this discrepancy can be set aside.'
-        : 'Confirm you have checked this discrepancy in the current revision.');
+    : dismiss
+      ? esc(f.title) + ' · Record why this discrepancy can be set aside.'
+      : '<p><strong>' +
+        esc(f.title) +
+        '</strong></p><p>Confirm that you have inspected the current Markdown revision and corrected this discrepancy.</p><p>Resolution is recorded as a manual reviewer decision. Automated verification is not performed in this prototype.</p>';
   const modal = $('#modal');
   restoreFocus = trigger;
-  modal.innerHTML = `<div class="overlay"><form class="dialog"><h2 id="decision-title">${heading}</h2><p>${text}</p>
+  modal.innerHTML = `<div class="overlay"><form class="dialog"><h2 id="decision-title">${heading}</h2><div id="decision-description">${approve || dismiss ? `<p>${text}</p>` : text}</div>
  ${dismiss ? '<label class="field">Dismissal reason<textarea id="reason" rows="3" maxlength="500" required></textarea></label>' : ''}
- <div class="dialog-actions">${actionButton('Cancel', 'closemodal', 'secondary', 'type="button"')}<button type="submit" class="primary" id="confirm-decision">${approve ? 'Approve revision' : dismiss ? 'Dismiss finding' : 'Mark resolved'}</button></div></form></div>`;
+ <div class="dialog-actions">${actionButton('Cancel', 'closemodal', 'secondary', 'type="button"')}<button type="submit" class="primary" id="confirm-decision">${approve ? 'Approve revision' : dismiss ? 'Dismiss finding' : 'Confirm resolved'}</button></div></form></div>`;
   modal.setAttribute('aria-labelledby', 'decision-title');
+  modal.setAttribute('aria-describedby', 'decision-description');
   modal.showModal();
   const reason = $('#reason');
   (reason || modal.querySelector('[data-action="closemodal"]')).focus();
@@ -324,9 +326,17 @@ function confirmReview(kind, f, trigger) {
       reason.reportValidity();
       return;
     }
-    if (doc !== D() || revision !== doc.revision) {
+    if (!modal.open || !modal.contains(e.currentTarget)) return;
+    if (
+      doc !== D() ||
+      revision !== doc.revision ||
+      (!approve &&
+        (tool().selected !== findingId ||
+          doc.findings.find((item) => item.id === findingId) !== f ||
+          f.status !== 'open'))
+    ) {
       closeDialog();
-      toast('Revision changed. Inspect again.');
+      toast('Review context changed. Inspect the current revision again.');
       return;
     }
     const applied = approve

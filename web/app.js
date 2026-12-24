@@ -1099,6 +1099,7 @@ document.addEventListener('input', (e) => {
 function closeDialog() {
   $('#modal').close();
   $('#modal').removeAttribute('aria-labelledby');
+  $('#modal').removeAttribute('aria-describedby');
   $('#modal').replaceChildren();
   restoreFocus?.focus();
 }

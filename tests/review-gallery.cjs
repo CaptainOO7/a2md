@@ -11,9 +11,10 @@ module.exports = async ({ js, call, wait, open, shot, size, click, assert, fs })
     await wait(80);
   };
   const capture = async (name) => {
+    if (name !== '22-converting') await until('!$("#toast").textContent');
     await shot(name);
     const overflow = await js(
-      `[...document.querySelectorAll('.top,.main,.flow,.item,.main-head,.head-actions,.viewbar,.review-body,.workspace,.pane-head,.pane-foot,#inspector,.tool-scroll,.review-footer,.decision,.batch-progress,.main-head .sub')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.className,el.clientWidth,el.scrollWidth])`,
+      `[...document.querySelectorAll('.top,.main,.flow,.item,.main-head,.head-actions,.viewbar,.review-body,.workspace,.pane-head,.pane-foot,#inspector,.tool-scroll,.review-footer,.decision,.dialog,.dialog-actions,.batch-progress,.main-head .sub')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.className,el.clientWidth,el.scrollWidth])`,
     );
     assert.deepEqual(overflow, [], name + ' ' + JSON.stringify(overflow));
   };
@@ -61,20 +62,7 @@ module.exports = async ({ js, call, wait, open, shot, size, click, assert, fs })
   await capture('04-mapping');
   await click('finding:recall');
   await capture('05-recall');
-  await resolve('recall');
-  await click('finding:level');
-  await click('dismiss-finding:level');
-  await js(`$('#reason').value='Keep the detailed analysis nested for this edition.'`);
-  await capture('06-dismiss');
-  await press('#confirm-decision');
-  await capture('07-decisions');
-  await click('finding:paragraph');
-  await capture('09-blocked');
-  await resolve('paragraph');
-  await click('approve');
-  await capture('10-confirm');
-  await press('#confirm-decision');
-  await capture('11-approved');
+  // Capture linked regions before editing changes the exact table anchor.
   await size(1280, 800);
   await click('close-inspector');
   await capture('15-laptop');
@@ -91,8 +79,60 @@ module.exports = async ({ js, call, wait, open, shot, size, click, assert, fs })
   await click('inspect');
   await capture('20-drawer');
   await size(1920, 1080);
+
+  const row = '| Recall | 0.77 | 0.83 |';
+  const paragraph =
+    'Ask two independent reviewers to assess disputed passages before adding them to the reference set.';
+  const replace = async (before, after) => {
+    await js(
+      `$('#editor').value=$('#editor').value.replace(${JSON.stringify(before)},${JSON.stringify(after)});$('#editor').dispatchEvent(new Event('input'))`,
+    );
+  };
+  await click('finding:paragraph');
+  assert(await js(`$('.fixture').textContent.includes(${JSON.stringify(paragraph)})`));
+  await replace('| F1 score', row + '\n| F1 score');
+  await replace('### Next steps', paragraph + '\n\n### Next steps');
   await click('finding:recall');
+  await js('$("#editor").scrollTop=198');
+  await capture('27-corrected-table');
+  await click('resolve:recall');
+  await capture('24-resolve');
+  await size(1280, 800);
+  await capture('25-resolve-laptop');
+  await size(768, 1024);
+  await capture('26-resolve-tablet');
+  await size(1920, 1080);
+  await press('#confirm-decision');
+  await click('finding:level');
+  await click('dismiss-finding:level');
+  await js(`$('#reason').value='Keep the detailed analysis nested for this edition.'`);
+  await capture('06-dismiss');
+  await press('#confirm-decision');
+  await click('finding:paragraph');
+  await capture('09-blocked');
+  await click('tab:preview');
+  await js('$(".rendered").scrollTop=$(".rendered").scrollHeight');
+  await capture('28-restored-paragraph');
+  await click('tab:editor');
+  await resolve('paragraph');
+  assert(
+    await js(
+      'D().revision===3 && !blockers(D()).length && D().findings.every(f=>f.decisionRevision===3)',
+    ),
+  );
+  await capture('07-decisions');
+  await click('approve');
+  await capture('10-confirm');
+  await press('#confirm-decision');
+  assert(await js('approvedNow(D()) && D().review.approval.revision===3'));
+  const accepted = await js('$("#editor").value');
+  assert(accepted.includes(row) && accepted.includes(paragraph));
+  await capture('11-approved');
+  await click('finding:recall');
+  await js('$("#editor").scrollTop=176');
+  await capture('29-approved-table');
   await edit();
+  assert(await js('!approvedNow(D()) && D().findings.every(f=>f.status==="needs-recheck")'));
   await capture('08-recheck');
   await click('close-inspector');
   await capture('12-changes');
@@ -105,5 +145,5 @@ module.exports = async ({ js, call, wait, open, shot, size, click, assert, fs })
   await click('inspect');
   await click('tool:findings');
   await capture('14-manual');
-  console.log('PASS 23 review screenshots');
+  console.log('PASS 29 review screenshots');
 };

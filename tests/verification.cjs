@@ -151,8 +151,34 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await until('!scheduler.current');
   await check('totals(selectedRun).failed===1 && selectedRun.items[2].reviewId!==D().id');
   await click('finding:recall');
+  const initial = await js('D().md');
+  const table = initial.replace('| F1 score', '| Recall | 0.77 | 0.83 |\n| F1 score');
+  const paragraph =
+    'Ask two independent reviewers to assess disputed passages before adding them to the reference set.';
+  await edit(table);
+  await click('resolve:recall');
+  await check(
+    '$("#modal").open && $("#decision-title").textContent==="Resolve finding" && $("#modal").textContent.includes("Missing Recall row") && $("#confirm-decision").textContent==="Confirm resolved"',
+  );
+  await click('closemodal');
+  const canceled = () =>
+    check(
+      '!$("#modal").open && D().findings[0].status==="open" && document.activeElement.dataset.action==="resolve:recall"',
+    );
+  await canceled();
+  await click('resolve:recall');
+  await key('Escape', 27);
+  await canceled();
+  await click('resolve:recall');
+  await edit(table.replace('### Next steps', paragraph + '\n\n### Next steps'));
+  await confirm();
+  await check('!$("#modal").open && D().revision===3 && D().findings.every(f=>f.status==="open")');
+  await click('finding:recall');
   await click('resolve:recall');
   await confirm();
+  await check(
+    'D().findings[0].decisionRevision===3 && D().findings[0].status==="resolved" && $("[data-action=approve]").disabled',
+  );
   await choose('resolved');
   await check('document.querySelectorAll(".finding").length===1');
   await click('reopen:recall');
@@ -172,6 +198,7 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await js('$("#reason").value="Retain hierarchy"');
   await confirm();
   await click('finding:paragraph');
+  await check('blockers(D()).length===1 && $("[data-action=approve]").disabled');
   await click('resolve:paragraph');
   await confirm();
   await click('approve');
@@ -185,7 +212,7 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await click('page:1');
   await click('tab:preview');
   await click('tab:editor');
-  await check('D().revision===1&&approvedNow(D())');
+  await check('D().revision===3&&approvedNow(D())');
   await press('.batch-back');
   await check(
     'reviewBatch(selectedRun,docs).approved===1&&reviewBatch(selectedRun,docs).results.length===2',
@@ -203,7 +230,19 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await click('inspect');
   await click('tool:findings');
   await click('finding:level');
+  await check('D().findings.filter(f=>f.status==="resolved"&&f.decisionRevision===3).length===2');
+  await click('reopen:level');
+  await check(
+    '!approvedNow(D()) && D().review.approval.withdrawn && $("[data-action=approve]").disabled',
+  );
+  await click('dismiss-finding:level');
+  await js('$("#reason").value="Retain hierarchy"');
+  await confirm();
+  await check('!approvedNow(D())');
+  await click('approve');
+  await confirm();
   const original = await js('D().md');
+  assert(original.includes(paragraph) && original.includes('| Recall | 0.77 | 0.83 |'));
   await edit(original + '\n#### Error analysis');
   await check(
     '!$(".mapped")&&!D().findings[1].mapping.available&&blockers(D()).length===3&&$("[data-action=approve]").disabled',
@@ -212,16 +251,19 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
     'reviewBatch(findRun(D().runId),docs).approved===0&&reviewBatch(findRun(D().runId),docs).remaining[0]===D()',
   );
   await edit(original);
-  await check('!approvedNow(D())&&D().revision===3&&D().review.approval.revision===1');
+  await check('!approvedNow(D())&&D().revision===5&&D().review.approval.revision===3');
   for (const k of ['level', 'recall', 'paragraph']) {
     await click('finding:' + k);
     await click('reopen:' + k);
-    await click('resolve:' + k);
+    if (k === 'level') {
+      await click('dismiss-finding:level');
+      await js('$("#reason").value="Retain hierarchy"');
+    } else await click('resolve:' + k);
     await confirm();
   }
   await click('approve');
   await confirm();
-  await check('approvedNow(D()) && D().review.approval.revision===3');
+  await check('approvedNow(D()) && D().review.approval.revision===5');
   console.log(
     'PASS foreground/background, demo anchors, geometry, lifecycle, persistence, reapproval and batch order',
   );
