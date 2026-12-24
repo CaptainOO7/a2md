@@ -1,6 +1,6 @@
 # Cloud synchronization and knowledge delivery · V0.5.0
 
-**Implementation complete, pending visual and interaction acceptance.** The [V0.4.0 review release](review-verification-design.md#v040-release-acceptance) remains the official baseline.
+**Released as `v0.5.0-ui-prototype`.** This milestone extends the [V0.4.0 review release](review-verification-design.md#v040-release-acceptance).
 
 ## Hybrid workflow
 
@@ -53,7 +53,7 @@ Run with the [local preview](../README.md#run-locally) on port 8000, Node and in
 | --- | --- |
 | `node --test tests/*.test.cjs` | Nine delivery tests plus the nine existing scheduler and verification tests |
 | `node tests/browser.cjs delivery` | Consent, path selection, concurrency, snapshots, collisions, retries, filters, interruption, storage errors and keyboard behavior |
-| `node tests/browser.cjs delivery-gallery` | Same scenario with 30 numbered PNGs at 1920×1080, 1280×800 and 768×1024. The harness prints the temporary directory. |
+| `node tests/browser.cjs delivery-gallery` | Same scenario with 30 acceptance states and one additional quick-sync capture across 1920×1080, 1280×800 and 768×1024. The harness prints the temporary directory. |
 | `node tests/browser.cjs review` | Existing workspace and real timer simulation, including draft acknowledgment and Cloud files |
 | `node tests/browser.cjs interaction` | V0.3.0 migration, file acquisition fixtures, queue and recovery |
 | `node tests/browser.cjs verification` | V0.4.0 manual decisions, migration, approval and responsive regression |
@@ -62,3 +62,49 @@ Run with the [local preview](../README.md#run-locally) on port 8000, Node and in
 For manual inspection, send an approved file, edit while sending and inspect the earlier copy. Send again to the same path and exercise each collision decision. Convert a sample, a verification demo and a failure demo together. Select successful outputs, opt into the last-file failure, then edit the failed document before retry. Reload a pending delivery and verify explicit recovery.
 
 The delivery suites use isolated Chrome profiles and a controlled delivery clock for repeatable progress. The browser harness monitors page network requests during those suites and rejects external URLs. The tests use synthetic files and sample content. No Safari, Firefox, native file dialog, system clipboard or screen-reader verification was performed. Real integrations, automatic resync, remote editing, deletion, merging, cross-tab coordination, full revision history and durable processing remain outside scope.
+
+## V0.5.0 release acceptance
+
+### Owner review
+
+The owner independently inspected **30/30** supplied screenshots for implementation `a3b82476355f3561573561b1149342262f81adaa`. The subjective UI/UX assessment was **9.4/10**. No blocking visual defects were identified. The release check verified archive integrity, matched each archived file against the original gallery and confirmed the expected dimensions for all 24 desktop, three laptop and three tablet captures.
+
+The owner accepted single-document and batch synchronization, the soft approval gate, revision-aware delivery, destination and folder management, conflict handling, Cloud files and synchronization history. Acceptance covers the desktop, laptop and tablet layouts.
+
+[Batch preparation](v0.5.0/09-batch.png) · [Conflict choices](v0.5.0/13-conflict.png) · [Cloud files](v0.5.0/19-cloud.png) · [Tablet results](v0.5.0/29-tablet-results.png)
+
+### Final navigation verification
+
+In isolated Chrome tests, confirming quick sync closed preparation and preserved the selected document, source viewer, editor, page, fit mode, layout and split ratio. The header and document showed activity. The detailed page opened on explicit selection. Editing during delivery preserved the original Markdown snapshot and left the newer revision marked **Unsynced changes**. Completion feedback appeared without replacing the editor or its selection. A second scenario switched to another document in three-pane review. Completion left that workspace intact and the results link opened the correct run. Explicit batch confirmation continued to open the queue.
+
+The existing frontend passed without a navigation change. The [supplementary quick-sync capture](v0.5.0/31-quick-sync-review.png) documents this implementation-side check separately from the owner's 30 captures.
+
+### Release regression results
+
+The implementation team ran the checks below separately from the owner's visual review. Two initial Chrome runs timed out during preview loading. Both passed on serial rerun with the original frontend and server configuration.
+
+| Final check | Result |
+| --- | --- |
+| Node deterministic tests | 18 passed · 5 conversion, 4 review and 9 delivery |
+| Chrome review | Passed · viewer, layouts, resizing, wrapping, CJK, gutter, editing and delivery |
+| Chrome interaction | Passed · import validation, conversion, cancellation, retries, recovery and storage errors |
+| Chrome verification | Passed · approval, legacy edits and destination preferences, responsive workspace and persistence |
+| Chrome gallery and review-gallery | Passed · 15 conversion and 29 review captures |
+| Chrome delivery and delivery-gallery | Passed · quick sync navigation, concurrent conversion, batch selection, snapshots, all conflict choices, failure, retry, interruption, Cloud files and history |
+| JavaScript syntax and Git whitespace | Passed |
+
+The deterministic failure test preserved the previous copy after an unsuccessful replacement. Delivery suites observed no external page requests. No backend or real cloud provider is involved. Only Markdown is delivered. Browser storage limits and single-tab operation still apply. Closing the page interrupts work. Safari, Firefox, native operating-system interactions and screen readers remain unverified.
+
+### Deferred improvements
+
+These seven items are non-blocking and remain unimplemented.
+
+1. Show explicit active upload counts in synchronization summaries.
+2. Add contextual bottom status-bar messages during active synchronization.
+3. Clarify destination context for document indicators when several destinations exist.
+4. Preview the proposed unique filename before confirming Keep both.
+5. Move simulated failure controls into a dedicated prototype testing area.
+6. Differentiate timestamps and outcomes more clearly in dense attempt history.
+7. Distinguish recent documents with identical source filenames.
+
+The [V0.4.0 deferred improvements](review-verification-design.md#deferred-improvements) remain open.

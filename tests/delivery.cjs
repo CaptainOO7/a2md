@@ -93,10 +93,36 @@ module.exports = async ({ js, call, wait, open, click, assert, size, shot }, gal
   await tablet();
   await capture('28-tablet-dialog');
   await desktop();
+  // A quick sync stays in review until the user follows the activity link.
+  const rememberWorkspace = () =>
+    js(`window.reviewBeforeSync = {
+    id:D().id, source:$('.paper-scroll'), editor:$('#editor'), mode, page, fit, ratio, md:D().md, revision:D().revision
+  };true`);
+  const stillReviewing = () =>
+    ok(`screen==='workspace' && stage==='review' && !$('#modal').open &&
+    reviewBeforeSync.id===D().id && reviewBeforeSync.source===$('.paper-scroll') &&
+    reviewBeforeSync.editor===$('#editor') && mode===reviewBeforeSync.mode &&
+    page===reviewBeforeSync.page && fit===reviewBeforeSync.fit && ratio===reviewBeforeSync.ratio`);
+  const activeInReview = async () => {
+    await stillReviewing();
+    await ok(
+      '$(".delivery-link").textContent.includes("Synchronizing") && $(".main-head .tag").textContent.includes("Synchronizing")',
+    );
+  };
+  const completedInReview = async () => {
+    await stillReviewing();
+    await ok(
+      '$("#toast").textContent.includes("Sync finished") && $(".delivery-link").textContent.includes("Sync results")',
+    );
+  };
+  await rememberWorkspace();
   await click('confirmsync');
   await ok('uploads.current && $("#editor") && !$("#modal").open');
   await advance(9);
+  await activeInReview();
+  if (gallery) await shot('31-quick-sync-review');
   await view();
+  await ok('screen==="deliveries" && viewedDelivery===uploads.current');
   await capture('05-progress');
   await advance(11);
   await ok(
@@ -135,12 +161,20 @@ module.exports = async ({ js, call, wait, open, click, assert, size, shot }, gal
     await review();
   }
   await click('sync');
+  await rememberWorkspace();
   await change('#destination', 'personal');
   await draft();
+  await activeInReview();
   await js('window.sameEditor=$("#editor");sameEditor.focus()');
   await edit('A local edit made during delivery.');
   await js('sameEditor.setSelectionRange(12,19)');
+  await advance(10);
+  await activeInReview();
   await done();
+  await completedInReview();
+  await ok(
+    'delivery.files[0].md===reviewBeforeSync.md && delivery.files[0].revision===reviewBeforeSync.revision && D().revision>delivery.files[0].revision',
+  );
   await ok(
     'sameEditor===$("#editor")&&sameEditor.selectionStart===12&&sameEditor.selectionEnd===19&&delivery.files[0].revision===2&&!delivery.files[0].md.includes("local edit made")&&deliveryLabel(D())==="Unsynced changes"',
   );
@@ -259,6 +293,27 @@ module.exports = async ({ js, call, wait, open, click, assert, size, shot }, gal
   await open();
   await ok(
     'delivery.files.length===8 && !uploads.current && delivery.history[0].outcome==="succeeded"',
+  );
+  // Finish a draft while reviewing another document in a different layout.
+  await setClock();
+  await click('open:' + owner);
+  await click('sync');
+  await input('#folder', '/Navigation/');
+  await draft();
+  const sending = await js('uploads.current.id');
+  const other = await js('docs.find(d=>d.id!==D().id).id');
+  await click('open:' + other);
+  await click('mode:three');
+  await rememberWorkspace();
+  await ok('mode==="three" && !!reviewBeforeSync.source && !!reviewBeforeSync.editor');
+  await done();
+  await completedInReview();
+  await ok('D().md===reviewBeforeSync.md && delivery.files[0].docId!==' + JSON.stringify(other));
+  await view();
+  assert.equal(await js('viewedDelivery.id'), sending);
+  await ok('screen==="deliveries" && viewedDelivery.jobs[0].status==="succeeded"');
+  console.log(
+    'PASS quick sync stays in review through edits and document switches, progress and results open explicitly',
   );
   await js('Storage.prototype.setItem=()=>{throw Error("quota")};save()');
   await ok('!$("#storage-warning").hidden');

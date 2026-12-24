@@ -46,13 +46,19 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await check('mode==="split"&&$("#inspector").hidden&&reviewLabel(D())==="Not reviewed"');
   // Seed the previous storage shape, including an interrupted job and an edited result.
   await js(
-    `localStorage.setItem(storageKey,JSON.stringify({docs:[{...seeds[0],id:'existing',runId:'prior',md:'旧 edits',synced:true,output:'existing.md',imported:true}],prefs:{},runs:[{id:'prior',items:[{status:'converted',reviewId:'existing',name:'report.pdf',output:'existing.md',imported:true,id:'old',type:'PDF'},{status:'processing',id:'pending',name:'notes.pdf',imported:true,type:'PDF',output:'notes.md'}]}]}))`,
+    `localStorage.setItem(storageKey,JSON.stringify({docs:[{...seeds[0],id:'existing',runId:'prior',md:'旧 edits',synced:true,output:'existing.md',imported:true}],prefs:{destination:'Research vault',folder:'/Notes/'},runs:[{id:'prior',items:[{status:'converted',reviewId:'existing',name:'report.pdf',output:'existing.md',imported:true,id:'old',type:'PDF'},{status:'processing',id:'pending',name:'notes.pdf',imported:true,type:'PDF',output:'notes.md'}]}]}))`,
   );
   await open();
   await check(
     'selectedRun.items[1].status==="interrupted"&&D().md==="旧 edits"&&D().legacySync&&!currentCopy(D())&&reviewLabel(D())==="Not reviewed"&&D().revision===1',
   );
+  await check(
+    'prefs.destination==="Research vault" && prefs.folder==="/Notes/" && !delivery.files.length && !delivery.history.length',
+  );
   await click('review:existing');
+  await click('sync');
+  await check('$("#destination").value==="research" && $("#folder").value==="/Notes/"');
+  await click('closemodal');
   await click('inspect');
   await check('!D().findings && $("#inspector").textContent.includes("Original unavailable")');
   await click('tool:findings');
