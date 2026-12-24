@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="review.css" />
     <link rel="stylesheet" href="delivery.css" />
+    <link rel="stylesheet" href="library.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -23,12 +24,37 @@
     <div id="storage-warning" role="alert" hidden>
       Browser storage unavailable. Changes may be lost on reload.
     </div>
-    <script src="conversion.js"></script>
-    <script src="review.js"></script>
-    <script src="sync.js"></script>
-    <script src="app.js"></script>
-    <script src="inspector.js"></script>
-    <script src="delivery.js"></script>
-    <script src="import.js"></script>
+    <script>
+      // Limit simultaneous requests to the local preview. A missing dependency
+      // must not leave subsequent scripts running against a partial workspace.
+      (function boot() {
+        const files = [
+          'conversion.js',
+          'review.js',
+          'sync.js',
+          'library.js',
+          'app.js',
+          'inspector.js',
+          'delivery.js',
+          'documents.js',
+          'import.js',
+        ];
+        function load(index, retry = true) {
+          if (index === files.length) return;
+          const script = document.createElement('script');
+          script.src = files[index];
+          script.onload = () => load(index + 1);
+          script.onerror = () => {
+            script.remove();
+            if (retry) return load(index, false);
+            const warning = document.getElementById('storage-warning');
+            warning.textContent = 'Could not load ' + files[index] + '. Reload to try again.';
+            warning.hidden = false;
+          };
+          document.body.append(script);
+        }
+        load(0);
+      })();
+    </script>
   </body>
 </html>

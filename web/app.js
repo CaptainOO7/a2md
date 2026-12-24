@@ -99,7 +99,9 @@ function readLocal(key) {
 }
 const restored = readLocal(storageKey);
 let docs = restored?.docs || readLocal('a2md-demo-docs');
-if (!Array.isArray(docs) || !docs.length) docs = seeds.map((d) => ({ ...d }));
+if (!Array.isArray(docs))
+  docs = !restored && docs == null && !storageFailed ? seeds.map((d) => ({ ...d })) : [];
+const library = initializeLibrary(restored?.library, docs);
 const runs = Array.isArray(restored?.runs) ? restored.runs : [];
 const taken = new Set();
 for (const d of docs) {
@@ -121,9 +123,9 @@ let fit = 'page',
   wrapped = true,
   observer,
   restoreFocus;
-let active = 0,
+let active = docs.findIndex((d) => d.lifecycle === 'active'),
   screen = 'workspace',
-  stage = selectedRun ? 'run' : 'review',
+  stage = selectedRun ? 'run' : active < 0 ? 'import' : 'review',
   mode = 'split',
   tab = 'editor',
   collapsed = sidebarChoice[widthClass()] ?? narrowNav.matches,
@@ -150,7 +152,7 @@ function save() {
   try {
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ docs, runs, prefs, delivery }, (key, val) =>
+      JSON.stringify({ docs, runs, prefs, delivery, library }, (key, val) =>
         key === 'url' ? undefined : val,
       ),
     );
@@ -183,6 +185,7 @@ function sidebar() {
     '<div class="nav-list">' +
     [
       ['workspace', 'grid', 'Workspace'],
+      ['documents', 'library', 'Documents'],
       ['history', 'history', 'History'],
       ['cloud', 'cloud', 'Cloud files'],
     ]
@@ -203,13 +206,16 @@ function sidebar() {
           '</span></button>',
       )
       .join('') +
-    '</div><div><div class="section-label">Recent documents</div><div class="recents">' +
+    '</div>' +
+    collectionLinks() +
+    '<div><div class="section-label">Recent documents</div><div class="recents">' +
     docs
+      .filter((d) => d.lifecycle === 'active')
       .slice(0, 8)
       .map(
         (d, i) =>
           '<button class="recent ' +
-          (D().id === d.id && screen === 'workspace' && stage === 'review' ? 'active' : '') +
+          (D()?.id === d.id && screen === 'workspace' && stage === 'review' ? 'active' : '') +
           '" aria-label="' +
           esc(d.name) +
           '" data-action="open:' +
@@ -273,7 +279,7 @@ function render() {
       old.scrollTop,
       old.scrollLeft,
     ]);
-  const position = editorPositions.get(D().id);
+  const position = editorPositions.get(D()?.id);
   $('#hint').hidden = true;
   $('#app').innerHTML =
     '<div class="app">' +
@@ -291,6 +297,7 @@ function render() {
     '</main></div>' +
     status() +
     '</div>';
+  if (screen === 'documents') bindLibrary();
   if (stage === 'review' && screen === 'workspace') {
     bindReview();
     bindInspector();
@@ -312,7 +319,7 @@ function render() {
   }
   const toggle = $('[data-action="collapse"]');
   toggle.setAttribute('aria-expanded', !collapsed);
-  if (previous)
+  if (previous && screen !== 'documents')
     document
       .querySelector('[data-action="' + CSS.escape(previous) + '"]')
       ?.focus({ preventScroll: true });
@@ -423,6 +430,7 @@ function review() {
       .join('') +
     '</div>' +
     '<div class="review-links">' +
+    libraryBack(d) +
     batchLink(d) +
     nextReviewLink(d) +
     '</div>' +
@@ -831,6 +839,7 @@ function bindEditor(e) {
   };
   e.oninput = () => {
     if (!editMarkdown(D(), e.value)) return;
+    D().modifiedAt = nowISO();
     save();
     update();
     $('.main-head .tag').outerHTML = tag(D());
@@ -852,9 +861,10 @@ function bindEditor(e) {
   return measure;
 }
 function listView() {
+  if (screen === 'documents') return documentsPage();
   if (screen === 'deliveries') return deliveryPage();
   if (screen === 'cloud' || screen === 'activity') return remotePage();
-  const data = docs;
+  const data = [...docs, ...library.deleted];
   return (
     '<div class="list-page"><h1>' +
     'Conversion history' +
@@ -864,20 +874,21 @@ function listView() {
     '<input class="searchbox" id="search" placeholder="Search documents" aria-label="Search documents"><div id="list">' +
     (data.length
       ? data
-          .map(
-            (d) =>
-              '<div class="file-row" data-filename="' +
-              esc(d.name.toLowerCase()) +
-              '">' +
-              glyph(d) +
-              '<div class="doc-details"><strong>' +
-              esc(d.name) +
-              '</strong><small>' +
-              esc(d.size + ' · ' + pageLabel(d)) +
-              '</small></div>' +
-              tag(d) +
-              btn('Open', 'file', 'open:' + d.id) +
-              '</div>',
+          .map((d) =>
+            d.deletedAt || d.lifecycle === 'trash'
+              ? historicalRow(d)
+              : '<div class="file-row" data-filename="' +
+                esc(d.name.toLowerCase()) +
+                '">' +
+                glyph(d) +
+                '<div class="doc-details"><strong>' +
+                esc(d.name) +
+                '</strong><small>' +
+                esc(d.size + ' · ' + pageLabel(d)) +
+                '</small></div>' +
+                tag(d) +
+                btn('Open', 'file', 'open:' + d.id) +
+                '</div>',
           )
           .join('')
       : '<p >No local documents yet.</p>') +
@@ -943,6 +954,7 @@ document.addEventListener('click', async (e) => {
       rememberView();
       if (compact.matches) collapsed = true;
       screen = v;
+      if (v === 'workspace' && stage === 'review' && !usableDoc(D())) stage = 'import';
       render();
       break;
     case 'open':

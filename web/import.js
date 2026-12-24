@@ -170,6 +170,8 @@ function createResult(run, item) {
   };
   // Keep the current document selected while new results enter Recent documents.
   initReview(doc);
+  doc.createdAt = doc.modifiedAt = nowISO();
+  Object.assign(doc, { collectionId: null, tagIds: [], lifecycle: 'active' });
   docs.unshift(doc);
   active++;
   return doc.id;
@@ -180,7 +182,11 @@ function rememberView() {
   reviewViews.set(D().id, { mode, tab, ratio, page, zoom, fit, thumbs });
 }
 function openReview(doc) {
-  if (!doc) return;
+  if (!usableDoc(doc)) {
+    toast(doc ? 'Restore this document from Trash first.' : 'Local document deleted');
+    return;
+  }
+  if (screen === 'documents') libraryUI.returnId = doc.id;
   rememberView();
   active = docs.indexOf(doc);
   if (compact.matches) collapsed = true;
@@ -214,11 +220,13 @@ function runLink() {
   const n = totals(run);
   const label = running(run)
     ? 'Converting · ' + n.finished + '/' + n.total
-    : run.items.length === 1 && n.converted
+    : run.items.length === 1 && n.converted && usableDoc(resultFor(run.items[0]))
       ? 'Open result'
-      : run.items.length > 1
-        ? 'Batch results'
-        : 'Recovery';
+      : run.items.length === 1 && n.converted
+        ? 'Conversion result'
+        : run.items.length > 1
+          ? 'Batch results'
+          : 'Recovery';
   return btn(
     label,
     running(run) ? 'clock' : 'history',
@@ -303,8 +311,10 @@ function sessionChanged(run, tick) {
   }
   if (stage === 'review' && screen === 'workspace') {
     const back = $('.batch-back');
-    if (back) $('.review-links').innerHTML = batchLink(D()) + nextReviewLink(D());
+    if (back)
+      $('.review-links').innerHTML = libraryBack(D()) + batchLink(D()) + nextReviewLink(D());
   }
+  if (screen === 'documents') updateLibraryRows();
   if (!item) {
     clearTimeout(toastTimer);
     $('#toast').innerHTML =
@@ -494,7 +504,8 @@ function resultRow(run, d, i) {
     missing = !available(d);
   const label = d.status === 'queued' ? 'Waiting' : d.status[0].toUpperCase() + d.status.slice(1);
   let action = '';
-  if (converted)
+  if (converted && !usableDoc(resultFor(d))) action = unavailableLabel(resultFor(d));
+  else if (converted)
     action = btn(
       resultFor(d).review.started ? 'Resume review' : 'Review',
       'right',
@@ -524,7 +535,7 @@ function resultRow(run, d, i) {
     (note ? '<small>' + note + '</small>' : '') +
     (d.selectionError ? '<small class="bad">' + esc(d.selectionError) + '</small>' : '') +
     '</div>' +
-    (converted ? reviewBadge(resultFor(d)) : '') +
+    (converted && usableDoc(resultFor(d)) ? reviewBadge(resultFor(d)) : '') +
     '<span class="state ' +
     (converted ? 'good' : busy ? 'busy' : d.status === 'failed' ? 'bad' : '') +
     '">' +
@@ -541,7 +552,7 @@ function resultRow(run, d, i) {
 function runView(run) {
   const n = totals(run),
     activeRun = running(run),
-    first = run.items.find((d) => d.reviewId);
+    first = run.items.find((d) => d.reviewId && usableDoc(resultFor(d)));
   if (activeRun && n.total === 1) return scanning(run.items[0]);
   const eligible = run.items.filter(canRetry).length;
   const counts = [
@@ -692,7 +703,7 @@ document.addEventListener('click', (event) => {
     case 'visit': {
       const target = findRun(id);
       if (!target) return;
-      if (target.items.length === 1 && target.items[0].reviewId)
+      if (target.items.length === 1 && usableDoc(resultFor(target.items[0])))
         openReview(resultFor(target.items[0]));
       else showRun(target);
       $('#toast').replaceChildren();

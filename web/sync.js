@@ -118,7 +118,8 @@ function finishDelivery(store, r, j, outcome) {
   );
 }
 class DeliveryQueue {
-  constructor(store, notify = () => {}, clock = globalThis) {
+  constructor(store, notify = () => {}, clock = globalThis, eligible = () => true) {
+    this.eligible = eligible;
     this.store = store;
     this.notify = notify;
     this.clock = clock;
@@ -127,10 +128,11 @@ class DeliveryQueue {
   get current() {
     return this.store.runs.find(deliveryBusy);
   }
-  start(snapshots, batchId = null, failId = null) {
+  start(snapshots, batchId = null, failId = null, fromLibrary = false) {
     if (
       this.current ||
       !snapshots.length ||
+      snapshots.some((s) => !this.eligible(s.docId)) ||
       new Set(snapshots.map((s) => s.docId)).size !== snapshots.length
     )
       return;
@@ -138,6 +140,7 @@ class DeliveryQueue {
       id: uid(),
       created: new Date().toISOString(),
       batchId,
+      fromLibrary,
       jobs: snapshots.map((snapshot) => {
         const j = { id: uid(), snapshot, attempt: 0, failOnce: snapshot.docId === failId };
         queueDelivery(j, snapshot.acknowledged);
@@ -151,7 +154,9 @@ class DeliveryQueue {
   }
   retry(run, ids, acknowledged = false) {
     if (this.current) return;
-    const jobs = run.jobs.filter((j) => ids.includes(j.id) && retryableSync(j));
+    const jobs = run.jobs.filter(
+      (j) => ids.includes(j.id) && retryableSync(j) && this.eligible(j.snapshot.docId),
+    );
     if (!jobs.length) return;
     this.store.latestRun = run.id;
     for (const j of jobs) queueDelivery(j, j.snapshot.acknowledged || acknowledged);

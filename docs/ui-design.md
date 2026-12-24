@@ -77,6 +77,10 @@ Fit page uses the smaller ratio of available width and height to intrinsic page 
 
 Local images use their decoded dimensions. Local PDFs open inside the browser PDF viewer, which owns page navigation and zoom. The app does not infer page counts for imports. File object URLs expire on reload, after which the saved demo uses a labeled mock preview. No extraction occurs.
 
+### Document library
+
+The [V0.6.0 library](document-library-design.md) is implemented and pending owner visual and interaction acceptance. Documents uses compact rows with a separate selection toolbar and a contextual metadata inspector. On smaller displays the inspector overlays the table and tablet rows stack. Archive and Trash preserve the working record. Permanent deletion removes the local document while retaining historical attempts and simulated copies. V0.5.0 remains the released baseline.
+
 ### Cloud synchronization
 
 The owner [accepted the V0.5.0 synchronization workflow](cloud-synchronization-design.md#v050-release-acceptance). The [delivery design](cloud-synchronization-design.md) extends the existing review toolbar and batch results with shared preparation, explicit draft consent, a sequential queue and conflict decisions.
