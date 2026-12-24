@@ -4,6 +4,10 @@ A desktop-first, single-page document workspace for transforming PDFs, presentat
 
 ## Status
 
+**V0.4.0 review and verification** is pending visual and interaction acceptance. [Review design and test guide](docs/review-verification-design.md)
+
+Choose **New document → Verification demo → Convert to Markdown**. Open **Verify** to navigate the editable outline or inspect three predefined findings. Select **Missing Recall row** to compare the original table and the Markdown. Review and approval are individual decisions and never trigger synchronization. Other imports support manual review only.
+
 **V0.3.0 UI prototype** (`v0.3.0-ui-prototype`) is the approved baseline for single-document and batch conversion. See the [acceptance record](docs/import-conversion-design.md#v030-release-acceptance).
 
 Choose **New document** to prepare one or more files. Add **Failure demo** alongside **Try a sample** to test partial success and retry. See [Import and conversion](docs/import-conversion-design.md) for recovery rules and reproducible tests.

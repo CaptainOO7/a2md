@@ -109,6 +109,7 @@ for (const d of docs) {
   delete d.url;
   d.id ??= uid();
   d.reviewed ??= false;
+  initReview(d);
   d.sourceMD ??= d.md;
   d.output ??= reserveName(d.name, taken);
   taken.add(d.output.toLowerCase());
@@ -116,6 +117,9 @@ for (const d of docs) {
 let selectedRun = recover(runs);
 
 const compact = matchMedia('(max-width: 900px)');
+const narrowNav = matchMedia('(max-width: 1439px)');
+const sidebarChoice = restored?.prefs?.sidebarChoice || {};
+const widthClass = () => (compact.matches ? 'tablet' : narrowNav.matches ? 'laptop' : 'desktop');
 let fit = 'page',
   wrapped = true,
   observer,
@@ -125,7 +129,7 @@ let active = 0,
   stage = selectedRun ? 'run' : 'review',
   mode = 'split',
   tab = 'editor',
-  collapsed = compact.matches,
+  collapsed = sidebarChoice[widthClass()] ?? narrowNav.matches,
   thumbs = true,
   page = 1,
   zoom = 100,
@@ -135,6 +139,7 @@ let prefs = {
   destination: 'Demo cloud workspace',
   folder: '/Documents/Markdown/',
   ...(restored?.prefs || readLocal('a2md-demo-prefs')),
+  sidebarChoice,
 };
 const D = () => docs[active];
 const nameMD = (d) => d.output;
@@ -287,7 +292,10 @@ function render() {
     '</main></div>' +
     status() +
     '</div>';
-  if (stage === 'review' && screen === 'workspace') bindReview();
+  if (stage === 'review' && screen === 'workspace') {
+    bindReview();
+    bindInspector();
+  }
 
   bindResize();
   const editor = $('#editor');
@@ -296,7 +304,7 @@ function render() {
     editor.scrollTop = position[2];
     editor.scrollLeft = position[3];
   }
-  for (const button of document.querySelectorAll('.tab,.thumb')) {
+  for (const button of document.querySelectorAll('.tabs .tab,.thumb')) {
     button.setAttribute('aria-pressed', button.classList.contains('active'));
   }
   if ($('[data-action="thumbs"]')) {
@@ -310,10 +318,12 @@ function render() {
       .querySelector('[data-action="' + CSS.escape(previous) + '"]')
       ?.focus({ preventScroll: true });
 }
-compact.onchange = () => {
-  collapsed = compact.matches;
+function adaptWorkspace() {
+  collapsed = sidebarChoice[widthClass()] ?? narrowNav.matches;
   render();
-};
+}
+compact.onchange = adaptWorkspace;
+narrowNav.onchange = adaptWorkspace;
 function showHint(b) {
   const hint = $('#hint');
   hint.hidden = true;
@@ -359,16 +369,17 @@ function tag(d) {
 }
 function review() {
   let d = D();
+  const layout = compact.matches ? toolsFor(d).mobile : mode;
   let panes =
-    mode === 'source'
+    layout === 'source'
       ? ['source']
-      : mode === 'markdown'
+      : layout === 'markdown'
         ? ['editor']
-        : mode === 'preview'
+        : layout === 'preview'
           ? ['preview']
-          : mode === 'editorpreview'
+          : layout === 'editorpreview'
             ? ['editor', 'preview']
-            : mode === 'three'
+            : layout === 'three'
               ? ['source', 'editor', 'preview']
               : ['source', 'editor'];
   return (
@@ -384,23 +395,33 @@ function review() {
     esc(d.size) +
     ' <span>·</span> ' +
     tag(d) +
+    '<span>·</span>' +
+    reviewBadge(d) +
     '</div></div></div><div class="head-actions">' +
+    reviewActions(d) +
     btn('Export .md', 'download', 'download') +
     btn(d.synced ? 'Sync again' : 'Sync to cloud', 'upload', 'sync', 'primary') +
     '</div></div><div class="viewbar"><div class="seg" aria-label="View layout">' +
-    [
-      ['source', 'file', 'Source'],
-      ['split', 'split', 'Split'],
-      ['markdown', 'code', 'Markdown'],
-      ['editorpreview', 'eye', 'Edit + preview'],
-      ['three', 'three', '3 panes'],
-    ]
+    (compact.matches
+      ? [
+          ['source', 'file', 'Source'],
+          ['markdown', 'code', 'Markdown'],
+          ['preview', 'eye', 'Preview'],
+        ]
+      : [
+          ['source', 'file', 'Source'],
+          ['split', 'split', 'Split'],
+          ['markdown', 'code', 'Markdown'],
+          ['editorpreview', 'eye', 'Edit + preview'],
+          ['three', 'three', '3 panes'],
+        ]
+    )
       .map(
         ([m, i, l]) =>
           '<button class="mode ' +
-          (mode === m ? 'active' : '') +
+          (layout === m ? 'active' : '') +
           '" aria-pressed="' +
-          (mode === m) +
+          (layout === m) +
           '" data-action="mode:' +
           m +
           '" title="' +
@@ -412,8 +433,11 @@ function review() {
       )
       .join('') +
     '</div>' +
+    '<div class="review-links">' +
     batchLink(d) +
-    '</div><div class="workspace" id="workspace">' +
+    nextReviewLink(d) +
+    '</div>' +
+    '</div><div class="review-body"><div class="workspace" id="workspace">' +
     panes
       .map(
         (p, i) =>
@@ -427,7 +451,7 @@ function review() {
           '</section>',
       )
       .join('') +
-    '</div>'
+    '</div><aside id="inspector" aria-label="Verification inspector" hidden></aside></div>'
   );
 }
 
@@ -560,6 +584,7 @@ function changeFit(value) {
   scalePaper();
 }
 function paper(d) {
+  if (d.verificationDemo) return verificationPaper(page);
   d = { ...d, md: d.sourceMD || d.md };
   if (d.url && d.type === 'IMG') return '<img alt="Imported source" src="' + esc(d.url) + '">';
   if (d.url && d.type === 'PDF')
@@ -628,14 +653,16 @@ function paper(d) {
 }
 function outputPane(forcePreview) {
   let d = D(),
-    preview = forcePreview || (tab === 'preview' && mode !== 'editorpreview' && mode !== 'three');
+    preview =
+      forcePreview ||
+      (!compact.matches && tab === 'preview' && mode !== 'editorpreview' && mode !== 'three');
   return (
     '<div class="pane-head">' +
     I(preview ? 'eye' : 'code') +
     '<strong>' +
     (forcePreview ? 'Rendered preview' : 'Markdown') +
     '</strong><div class="right">' +
-    (!forcePreview && mode !== 'three' && mode !== 'editorpreview'
+    (!compact.matches && !forcePreview && mode !== 'three' && mode !== 'editorpreview'
       ? '<div class="tabs"><button class="tab ' +
         (!preview ? 'active' : '') +
         '" data-action="tab:editor">Editor</button><button class="tab ' +
@@ -643,6 +670,9 @@ function outputPane(forcePreview) {
         '" data-action="tab:preview">Preview</button></div>'
       : '') +
     (!preview ? ib('Word wrap', 'wrap', 'wrap', wrapped) : '') +
+    (!preview && d.verificationDemo
+      ? ib('Locate source for current line (Alt+Enter)', 'search', 'locate')
+      : '') +
     ib('Copy Markdown', 'copy', 'copy') +
     '</div></div>' +
     (preview
@@ -664,11 +694,20 @@ function outputPane(forcePreview) {
   );
 }
 function markdown(md) {
-  let lines = md.split('\n'),
-    out = '',
+  const { lines, code, headings } = markdownStructure(md);
+  const byLine = new Map(headings.map((h) => [h.line, h]));
+  let out = '',
     list = false;
   for (let i = 0; i < lines.length; i++) {
     let l = lines[i];
+    if (code.has(i)) {
+      if (list) {
+        out += '</ul>';
+        list = false;
+      }
+      out += '<pre>' + esc(l) + '</pre>';
+      continue;
+    }
     if (l.startsWith('- ')) {
       if (!list) {
         out += '<ul>';
@@ -703,10 +742,11 @@ function markdown(md) {
       out += '</tbody></table>';
       continue;
     }
-    let h = l.match(/^(#{1,6}) (.*)/);
+    const h = byLine.get(i);
     if (h) {
-      let n = h[1].length;
-      out += '<h' + n + '>' + inline(h[2]) + '</h' + n + '>';
+      const n = h.level;
+      out += '<h' + n + ' tabindex="-1" data-line="' + i + '">' + inline(h.title) + '</h' + n + '>';
+      if (h.setext) i++;
     } else if (l.trim()) out += '<p>' + inline(l) + '</p>';
   }
   return out + (list ? '</ul>' : '');
@@ -801,8 +841,7 @@ function bindEditor(e) {
     }
   };
   e.oninput = () => {
-    D().md = e.value;
-    D().synced = false;
+    if (!editMarkdown(D(), e.value)) return;
     save();
     update();
     $('.main-head .tag').outerHTML = tag(D());
@@ -818,6 +857,7 @@ function bindEditor(e) {
     const sync = $('[data-action="sync"]');
     sync.lastElementChild.textContent = sync.title = 'Sync to cloud';
     sync.setAttribute('aria-label', sync.title);
+    refreshInspector();
   };
   update();
   return measure;
@@ -953,6 +993,10 @@ document.addEventListener('click', async (e) => {
       break;
     case 'collapse':
       collapsed = !collapsed;
+      if (!compact.matches) {
+        sidebarChoice[widthClass()] = collapsed;
+        save();
+      }
       $('.sidebar').classList.toggle('collapsed', collapsed);
       b.setAttribute('aria-expanded', !collapsed);
       break;
@@ -966,6 +1010,12 @@ document.addEventListener('click', async (e) => {
       openReview(docs.find((d) => d.id === v));
       break;
     case 'mode':
+      if (compact.matches) {
+        toolsFor(D()).mobile = v;
+        render();
+        focusAction('mode:' + v);
+        break;
+      }
       mode = v;
       tab = 'editor';
       ratio = 50;
@@ -1048,6 +1098,7 @@ document.addEventListener('input', (e) => {
 });
 function closeDialog() {
   $('#modal').close();
+  $('#modal').removeAttribute('aria-labelledby');
   $('#modal').replaceChildren();
   restoreFocus?.focus();
 }

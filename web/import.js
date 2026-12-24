@@ -43,14 +43,15 @@ function draftChanged(message, focus) {
   if (currentView()) refresh(focus);
   announce(message);
 }
-function sample(fail) {
+function sample(fail, demo = false) {
   const seed = seeds[0];
   draft.push(
     prepared({
-      name: fail ? 'extraction-demo.pdf' : 'sample-research.pdf',
-      size: seed.size,
+      verificationDemo: demo,
+      name: demo ? 'retrieval-quality.pdf' : fail ? 'extraction-demo.pdf' : 'sample-research.pdf',
+      size: demo ? 'Verification demo' : seed.size,
       type: seed.type,
-      pages: seed.pages,
+      pages: demo ? 2 : seed.pages,
       demoFailure: fail,
     }),
   );
@@ -149,10 +150,13 @@ function createResult(run, item) {
     ? '# ' +
       item.name.replace(/\.[^.]+$/, '') +
       '\n\n## Simulated conversion\n\nThis is placeholder Markdown. No content was extracted from the source.\n\n## Review\n\n- Edit the Markdown\n- Preview the result\n- Export or simulate sync'
-    : seeds[0].md;
+    : item.verificationDemo
+      ? demoMarkdown
+      : seeds[0].md;
   const doc = {
     id: uid(),
     runId: run.id,
+    verificationDemo: !!item.verificationDemo,
     name: item.name,
     output: item.output,
     size: item.size,
@@ -166,6 +170,7 @@ function createResult(run, item) {
     reviewed: false,
   };
   // Keep the current document selected while new results enter Recent documents.
+  initReview(doc);
   docs.unshift(doc);
   active++;
   return doc.id;
@@ -299,7 +304,7 @@ function sessionChanged(run, tick) {
   }
   if (stage === 'review' && screen === 'workspace') {
     const back = $('.batch-back');
-    if (back) back.outerHTML = batchLink(D());
+    if (back) $('.review-links').innerHTML = batchLink(D()) + nextReviewLink(D());
   }
   if (!item) {
     clearTimeout(toastTimer);
@@ -469,6 +474,7 @@ function importView() {
     errors +
     '<div class="flow-actions"><div class="examples">' +
     btn('Try a sample', 'file', 'sample') +
+    btn('Verification demo', 'search', 'demo', 'text-btn') +
     btn('Failure demo', 'info', 'failure', 'text-btn') +
     '</div>' +
     (n
@@ -489,7 +495,12 @@ function resultRow(run, d, i) {
     missing = !available(d);
   const label = d.status === 'queued' ? 'Waiting' : d.status[0].toUpperCase() + d.status.slice(1);
   let action = '';
-  if (converted) action = btn('Review', 'right', 'review:' + d.reviewId);
+  if (converted)
+    action = btn(
+      resultFor(d).review.started ? 'Resume review' : 'Review',
+      'right',
+      'review:' + d.reviewId,
+    );
   else if (pending(d)) action = btn('Cancel', 'close', 'cancel:' + d.id);
   else if (missing) action = btn('Reselect file', 'folder', 'restore:' + d.id);
   else action = btn('Retry', 'history', 'retry:' + d.id);
@@ -513,7 +524,9 @@ function resultRow(run, d, i) {
     (busy ? progressBar(d) : '<small title="' + esc(detail) + '">' + esc(detail) + '</small>') +
     (note ? '<small>' + note + '</small>' : '') +
     (d.selectionError ? '<small class="bad">' + esc(d.selectionError) + '</small>' : '') +
-    '</div><span class="state ' +
+    '</div>' +
+    (converted ? reviewBadge(resultFor(d)) : '') +
+    '<span class="state ' +
     (converted ? 'good' : busy ? 'busy' : d.status === 'failed' ? 'bad' : '') +
     '">' +
     I(converted ? 'check' : busy || d.status === 'queued' ? 'clock' : 'info') +
@@ -584,7 +597,9 @@ function runView(run) {
     (activeRun ? ' finished' : ' converted') +
     '</strong></div><div class="counts">' +
     summary +
-    '</div><ol class="items">' +
+    '</div>' +
+    batchProgress(run) +
+    '<ol class="items">' +
     run.items.map((d, i) => resultRow(run, d, i)).join('') +
     '</ol><div class="flow-actions">' +
     retry +
@@ -621,6 +636,9 @@ document.addEventListener('click', (event) => {
       reselection = null;
       $('#file').multiple = true;
       $('#file').click();
+      break;
+    case 'demo':
+      sample(false, true);
       break;
     case 'sample':
     case 'failure':

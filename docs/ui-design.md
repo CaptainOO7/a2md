@@ -39,7 +39,7 @@ The 48 px header contains the brand, navigation toggle, workspace settings and a
 
 The document title and actions use a 64 px row followed by a 36 px layout toolbar. Desktop panels have 16 px outer spacing, 8 px corners, 40 px headers and 32 px footers. Drag the 10 px separators or focus one and use Left/Right to adjust the proportions. Pane contents scroll independently.
 
-At 900 CSS pixels and below the sidebar starts collapsed and expands over the workspace. Panels stack vertically with a minimum height of 320 px. Three-pane mode stacks at 1160 px and below. Stacked panels use vertical scrolling instead of horizontal dividers.
+V0.4.0 is pending visual and interaction acceptance. The [review and verification design](review-verification-design.md) extends the approved shell with a review status, Mark reviewed and an optional Verify inspector. The inspector docks on wide displays and overlays three-pane and constrained layouts. Navigation defaults to collapsed on laptops. At 900 CSS pixels and below, Source, Markdown and Preview switch the active panel without replacing the preferred desktop layout.
 
 ## Workflow
 
@@ -65,7 +65,7 @@ The owner approved the [V0.3.0 hybrid import and conversion experience](import-c
 - The Markdown editor starts with soft wrapping enabled. The Word wrap toggle exposes its pressed state. Copy and export use the original Markdown string.
 - Rendered preview supports basic headings, emphasis, lists and tables.
 - View modes: source only, split, Markdown, editor + preview, three panes.
-- Keep source immutable when editing output. Contextual source highlighting and synchronized navigation are future design candidates.
+- Keep source immutable when editing output. Only the verification demo has explicit source and Markdown links. Scrolling remains independent.
 
 ### Editor geometry
 
@@ -91,7 +91,7 @@ Hover uses 120 ms, press 80 ms, sidebar width 200 ms, view changes 180 ms and co
 ## Review checklist
 
 1. Load a clean browser profile at 1920×1080. Check the full mock page, wrapped paragraphs and line numbers. Compare expanded and collapsed navigation, three panes and the Preview tab.
-2. Repeat split review at 1280×800 and 768×1024. Check page fitting, independent scrolling and access to the last line.
+2. Repeat split review at 1280×800 and switch active panels at 768×1024. Check page fitting, independent scrolling and access to the last line.
 3. Edit long lines, blank lines, tabs and CJK text. Toggle wrap, drag a separator, use arrow keys and resize the window. Check selection, gutter positions, copy, download and rendered output.
 4. Select a sample, cancel conversion and verify retry is available. Import local files, complete the simulation, sync, check history and cloud files, then reload.
 5. Tab through controls and check focus rings, filename hints, modal Escape and reduced motion.
