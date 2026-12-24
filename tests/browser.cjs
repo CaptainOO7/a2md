@@ -3,12 +3,12 @@ const fs = require('fs'),
   assert = require('assert/strict');
 const path = require('node:path');
 const suite = process.argv[2];
-if (!['review', 'interaction', 'gallery'].includes(suite))
-  throw Error('Choose review, interaction or gallery');
+if (!['review', 'interaction', 'gallery', 'verification', 'review-gallery'].includes(suite))
+  throw Error('Choose review, interaction, gallery, verification or review-gallery');
 const rootDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'a2md-test-'));
 process.chdir(rootDir);
 fs.mkdirSync('shots');
-if (suite === 'gallery') console.log('Screenshots', path.join(rootDir, 'shots'));
+if (suite.includes('gallery')) console.log('Screenshots', path.join(rootDir, 'shots'));
 const chrome = spawn(
   process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   [
