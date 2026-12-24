@@ -90,14 +90,31 @@ const seeds = [
     synced: false,
   },
 ];
-let docs = seeds.map((d) => ({ ...d }));
-try {
-  let x = JSON.parse(localStorage.getItem('a2md-demo-docs'));
-  if (Array.isArray(x) && x.length) docs = x;
-} catch {}
-docs.forEach((d) => {
-  if (!d.sourceMD) d.sourceMD = d.md;
-});
+const storageKey = 'a2md-workspace-v3';
+let storageFailed = false;
+function readLocal(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    storageFailed = true;
+    return null;
+  }
+}
+const restored = readLocal(storageKey);
+let docs = restored?.docs || readLocal('a2md-demo-docs');
+if (!Array.isArray(docs) || !docs.length) docs = seeds.map((d) => ({ ...d }));
+const runs = Array.isArray(restored?.runs) ? restored.runs : [];
+const taken = new Set();
+for (const d of docs) {
+  delete d.url;
+  d.id ??= uid();
+  d.reviewed ??= false;
+  d.sourceMD ??= d.md;
+  d.output ??= reserveName(d.name, taken);
+  taken.add(d.output.toLowerCase());
+}
+let selectedRun = recover(runs);
+
 const compact = matchMedia('(max-width: 900px)');
 let fit = 'page',
   wrapped = true,
@@ -105,7 +122,7 @@ let fit = 'page',
   restoreFocus;
 let active = 0,
   screen = 'workspace',
-  stage = 'review',
+  stage = selectedRun ? 'run' : 'review',
   mode = 'split',
   tab = 'editor',
   collapsed = compact.matches,
@@ -113,16 +130,14 @@ let active = 0,
   page = 1,
   zoom = 100,
   ratio = 50,
-  queue = [],
-  progress = 0,
-  job = 0,
   toastTimer;
-let prefs = { destination: 'Demo cloud workspace', folder: '/Documents/Markdown/' };
-try {
-  prefs = { ...prefs, ...JSON.parse(localStorage.getItem('a2md-demo-prefs')) };
-} catch {}
+let prefs = {
+  destination: 'Demo cloud workspace',
+  folder: '/Documents/Markdown/',
+  ...(restored?.prefs || readLocal('a2md-demo-prefs')),
+};
 const D = () => docs[active];
-const nameMD = (d) => d.name.replace(/\.[^.]+$/, '') + '.md';
+const nameMD = (d) => d.output;
 const glyph = (d) =>
   '<span class="fileglyph ' +
   (d.type === 'PPT' ? 'ppt' : d.type === 'IMG' ? 'img' : '') +
@@ -131,9 +146,14 @@ const glyph = (d) =>
   '</span>';
 function save() {
   try {
-    localStorage.setItem('a2md-demo-docs', JSON.stringify(docs.map(({ url, ...d }) => d)));
-    localStorage.setItem('a2md-demo-prefs', JSON.stringify(prefs));
-  } catch {}
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({ docs, runs, prefs }, (key, val) => (key === 'url' ? undefined : val)),
+    );
+  } catch {
+    storageFailed = true;
+  }
+  $('#storage-warning').hidden = !storageFailed;
 }
 function toast(msg) {
   clearTimeout(toastTimer);
@@ -185,11 +205,11 @@ function sidebar() {
       .map(
         (d, i) =>
           '<button class="recent ' +
-          (active === i && screen === 'workspace' && stage === 'review' ? 'active' : '') +
+          (D().id === d.id && screen === 'workspace' && stage === 'review' ? 'active' : '') +
           '" aria-label="' +
           esc(d.name) +
           '" data-action="open:' +
-          i +
+          d.id +
           '" title="' +
           esc(d.name) +
           '">' +
@@ -212,7 +232,9 @@ function header() {
     ib('Toggle sidebar', 'panel', 'collapse') +
     '<div class="brand"><span class="mark">' +
     I('logo') +
-    '</span><span>a<em>2</em>md</span></div><span class="crumb">Document workspace</span></div><div class="top-right"><button class="prototype inline" aria-describedby="disclosure" data-action="explain">' +
+    '</span><span>a<em>2</em>md</span></div><span class="crumb">Document workspace</span></div><div class="top-right"><span id="run-link">' +
+    runLink() +
+    '</span><button class="prototype inline" aria-describedby="disclosure" data-action="explain">' +
     I('info') +
     'Prototype mode</button><span id="disclosure" hidden>Files stay in this browser. Conversion and cloud sync are simulated.</span><button class="avatar" data-action="settings" aria-label="Workspace settings">W</button></div></header>'
   );
@@ -220,12 +242,12 @@ function header() {
 function status() {
   return (
     '<footer class="status"><div class="inline">' +
-    I(stage === 'processing' ? 'clock' : 'check') +
+    I(stage === 'run' && running(selectedRun) ? 'clock' : stage === 'review' ? 'check' : 'info') +
     '<span>' +
     (screen !== 'workspace'
       ? 'Workspace ready'
-      : stage === 'processing'
-        ? 'Simulated conversion in progress'
+      : stage === 'run'
+        ? outcome(selectedRun)
         : stage === 'import'
           ? 'Ready to import'
           : D().synced
@@ -234,14 +256,20 @@ function status() {
     '</span></div><span>UTF-8 · Markdown</span></footer>'
   );
 }
+// Remember native editor selection and scroll across workspace navigation.
+const editorPositions = new Map();
 function render() {
   observer?.disconnect();
   const previous = document.activeElement.dataset.action;
   const old = $('#editor');
-  const position =
-    old && old.dataset.doc === String(active) && old.value === D().md
-      ? [old.selectionStart, old.selectionEnd, old.scrollTop, old.scrollLeft]
-      : null;
+  if (old)
+    editorPositions.set(old.dataset.doc, [
+      old.selectionStart,
+      old.selectionEnd,
+      old.scrollTop,
+      old.scrollLeft,
+    ]);
+  const position = editorPositions.get(D().id);
   $('#hint').hidden = true;
   $('#app').innerHTML =
     '<div class="app">' +
@@ -254,13 +282,13 @@ function render() {
         ? review()
         : stage === 'import'
           ? importView()
-          : processingView()
+          : runView(selectedRun)
       : listView()) +
     '</main></div>' +
     status() +
     '</div>';
   if (stage === 'review' && screen === 'workspace') bindReview();
-  if (stage === 'import' && screen === 'workspace') bindDrop();
+
   bindResize();
   const editor = $('#editor');
   if (editor && position) {
@@ -383,9 +411,9 @@ function review() {
           '</button>',
       )
       .join('') +
-    '</div><span class="view-label">' +
-    esc(nameMD(d)) +
-    '</span></div><div class="workspace" id="workspace">' +
+    '</div>' +
+    batchLink(d) +
+    '</div><div class="workspace" id="workspace">' +
     panes
       .map(
         (p, i) =>
@@ -477,7 +505,13 @@ function sourcePane() {
         '</div>'
       : '') +
     '<span class="origin">' +
-    (pdf ? 'Local PDF · Browser viewer' : image ? 'Local image' : 'Mock preview') +
+    (pdf
+      ? 'Local PDF · Browser viewer'
+      : image
+        ? 'Local image'
+        : d.imported && !d.url
+          ? 'Mock · Source unavailable'
+          : 'Mock preview') +
     '</span>' +
     (pdf
       ? ''
@@ -551,7 +585,7 @@ function paper(d) {
         !l.startsWith('-') &&
         !l.startsWith('*'),
     );
-  let extra = d.type === 'PDF' && d.name === seeds[0].name && page === 1;
+  let extra = !d.imported && d.type === 'PDF' && d.sourceMD === defaultMD && page === 1;
   return (
     '<article class="paper"><div class="paper-kicker">' +
     (d.type === 'PPT'
@@ -618,7 +652,7 @@ function outputPane(forcePreview) {
         markdown(d.md) +
         '</div>'
       : '<div class="editor-wrap"><div class="numbers" aria-hidden="true" id="numbers"></div><div class="codebox"><div id="highlight" aria-hidden="true"></div><textarea data-doc="' +
-        active +
+        d.id +
         '" id="editor" aria-label="Markdown editor" spellcheck="false" wrap="' +
         (wrapped ? 'soft' : 'off') +
         '"></textarea></div></div>') +
@@ -778,7 +812,8 @@ function bindEditor(e) {
       .forEach(
         (w) => (w.textContent = e.value.trim().split(/\s+/).filter(Boolean).length + ' words'),
       );
-    $('.recent.active small').textContent = pageLabel(D());
+    const recent = $('.recent.active small');
+    if (recent) recent.textContent = pageLabel(D());
     $('.status').outerHTML = status();
     const sync = $('[data-action="sync"]');
     sync.lastElementChild.textContent = sync.title = 'Sync to cloud';
@@ -787,174 +822,15 @@ function bindEditor(e) {
   update();
   return measure;
 }
-function importView() {
-  return (
-    '<div class="empty-wrap"><div class="center-card"><h1>Convert a document</h1><p>Import a PDF, presentation, or image to create editable Markdown.</p><div class="drop" id="drop" tabindex="0" role="button" aria-label="Select source files"><div class="bigicon">' +
-    I('upload') +
-    '</div><strong>Drop files here</strong><small>PDF, PPT, PPTX, PNG, JPG, WEBP</small>' +
-    btn('Browse files', 'folder', 'browse', 'primary') +
-    '</div><div class="queue">' +
-    queue
-      .map(
-        (d, i) =>
-          '<div class="file-row">' +
-          glyph(d) +
-          '<div class="doc-details"><strong>' +
-          esc(d.name) +
-          '</strong><small>' +
-          esc(d.size) +
-          ' · Ready to convert</small></div>' +
-          ib('Remove file', 'close', 'remove:' + i) +
-          '</div>',
-      )
-      .join('') +
-    '</div><div class="queue-actions">' +
-    btn('Try a sample', 'file', 'sample') +
-    '<button class="primary" data-action="convert" ' +
-    (!queue.length ? 'disabled' : '') +
-    '>' +
-    I('code') +
-    'Convert ' +
-    (queue.length ? '(' + queue.length + ')' : '') +
-    '</button></div><p style="font-size:12px;margin-top:17px">Prototype: imported files stay in your browser. Output is simulated, not extracted from the source.</p></div></div>'
-  );
-}
-function bindDrop() {
-  let drop = $('#drop');
-  drop.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    drop.classList.add('drag');
-  });
-  drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
-  drop.addEventListener('drop', (e) => {
-    e.preventDefault();
-    addFiles(e.dataTransfer.files);
-  });
-  drop.addEventListener('click', (e) => {
-    if (!e.target.closest('button')) $('#file').click();
-  });
-  drop.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      $('#file').click();
-    }
-  });
-}
-function addFiles(files) {
-  for (let f of files) {
-    let ext = f.name.split('.').pop().toLowerCase();
-    let type =
-      ext === 'pdf'
-        ? 'PDF'
-        : ['ppt', 'pptx'].includes(ext)
-          ? 'PPT'
-          : f.type.startsWith('image/')
-            ? 'IMG'
-            : null;
-    if (!type) {
-      toast('Unsupported file: ' + f.name);
-      continue;
-    }
-    queue.push({
-      name: f.name,
-      type,
-      size:
-        f.size > 1048576
-          ? (f.size / 1048576).toFixed(1) + ' MB'
-          : Math.max(1, Math.round(f.size / 1024)) + ' KB',
-      imported: true,
-      pages: null,
-      md:
-        '# ' +
-        f.name.replace(/\.[^.]+$/, '') +
-        '\n\n## Simulated conversion\n\nThis is placeholder Markdown for the selected source file. Actual extraction is not implemented in this prototype.\n\n## Review\n\n- Edit this Markdown\n- Preview formatted output\n- Export or simulate cloud synchronization',
-      synced: false,
-      url: URL.createObjectURL(f),
-    });
-  }
-  render();
-}
-function processingView() {
-  let step = Math.min(3, Math.floor(progress / 25));
-  return (
-    '<div class="processing-wrap"><div class="center-card" style="max-width:490px"><div class="scan"><div class="scan-doc">' +
-    Array.from({ length: 7 }, () => '<i></i>').join('') +
-    '</div><div class="scanline"></div></div><h1 style="font-size:26px">Converting document</h1><p>' +
-    esc(queue[0]?.name || 'Document') +
-    ' · Simulated processing</p><div class="inline" style="justify-content:space-between"><span id="process-label">Preparing conversion</span><span id="percent">' +
-    progress +
-    '%</span></div><div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:' +
-    progress +
-    '%"></div></div><div class="steps" id="steps">' +
-    steps(step) +
-    '</div><button class="secondary" data-action="cancel">Cancel conversion</button></div></div>'
-  );
-}
-const stepNames = [
-  'Reading source document',
-  'Analyzing page layout',
-  'Extracting structured content',
-  'Generating Markdown',
-];
-function steps(step) {
-  return stepNames
-    .map(
-      (n, i) =>
-        '<div class="step"><span class="' +
-        (i < step ? 'done' : i === step ? 'current' : '') +
-        '">' +
-        I(i < step ? 'check' : i === step ? 'clock' : 'file') +
-        '</span>' +
-        n +
-        '<span class="row-end" style="font-size:12px">' +
-        (i < step ? 'Complete' : i === step ? 'Processing' : 'Pending') +
-        '</span></div>',
-    )
-    .join('');
-}
-function start() {
-  stage = 'processing';
-  progress = 0;
-  let token = ++job;
-  render();
-  let tick = setInterval(() => {
-    if (token !== job) {
-      clearInterval(tick);
-      return;
-    }
-    progress = Math.min(100, progress + 4);
-    if ($('#percent')) {
-      $('#percent').textContent = progress + '%';
-      $('#progress-fill').style.width = progress + '%';
-      let step = Math.min(3, Math.floor(progress / 25));
-      $('#process-label').textContent = stepNames[step];
-      $('#steps').innerHTML = steps(step);
-    }
-    if (progress === 100) {
-      clearInterval(tick);
-      docs = [...queue.map((d) => ({ ...d, sourceMD: d.md })), ...docs];
-      queue = [];
-      active = 0;
-      page = 1;
-      zoom = 100;
-      fit = 'page';
-      stage = 'review';
-      screen = 'workspace';
-      mode = 'split';
-      tab = 'editor';
-      save();
-      render();
-      toast('Sample Markdown ready for review');
-    }
-  }, 170);
-}
 function listView() {
   let cloud = screen === 'cloud',
     data = docs.map((d, i) => ({ d, i })).filter(({ d }) => !cloud || d.synced);
   return (
     '<div class="list-page"><h1>' +
     (cloud ? 'Cloud files' : 'Conversion history') +
-    '</h1><input class="searchbox" id="search" placeholder="Search documents" aria-label="Search documents"><div id="list">' +
+    '</h1>' +
+    (cloud ? '' : historyRuns()) +
+    '<input class="searchbox" id="search" placeholder="Search documents" aria-label="Search documents"><div id="list">' +
     (data.length
       ? data
           .map(
@@ -969,7 +845,7 @@ function listView() {
               esc(cloud ? d.destination || prefs.folder : d.size + ' · ' + pageLabel(d)) +
               '</small></div>' +
               tag(d) +
-              btn('Open', 'file', 'open:' + i) +
+              btn('Open', 'file', 'open:' + d.id) +
               '</div>',
           )
           .join('')
@@ -1081,32 +957,13 @@ document.addEventListener('click', async (e) => {
       b.setAttribute('aria-expanded', !collapsed);
       break;
     case 'nav':
-      if (stage === 'processing') {
-        toast('Finish or cancel the current conversion first');
-        return;
-      }
+      rememberView();
       if (compact.matches) collapsed = true;
       screen = v;
       render();
       break;
-    case 'new':
-      ++job;
-      screen = 'workspace';
-      if (compact.matches) collapsed = true;
-      stage = 'import';
-      queue = [];
-      render();
-      break;
     case 'open':
-      ++job;
-      if (compact.matches) collapsed = true;
-      active = +v;
-      page = 1;
-      zoom = 100;
-      fit = 'page';
-      screen = 'workspace';
-      stage = 'review';
-      render();
+      openReview(docs.find((d) => d.id === v));
       break;
     case 'mode':
       mode = v;
@@ -1142,26 +999,6 @@ document.addEventListener('click', async (e) => {
       break;
     case 'thumbs':
       thumbs = !thumbs;
-      render();
-      break;
-    case 'browse':
-      $('#file').click();
-      break;
-    case 'sample':
-      queue.push({ ...seeds[0], name: 'sample-research.pdf' });
-      render();
-      break;
-    case 'remove':
-      queue.splice(+v, 1);
-      render();
-      break;
-    case 'convert':
-      if (queue.length) start();
-      break;
-    case 'cancel':
-      ++job;
-      if (compact.matches) collapsed = true;
-      stage = 'import';
       render();
       break;
     case 'sync':
@@ -1201,16 +1038,6 @@ document.addEventListener('click', async (e) => {
     }
   }
 });
-$('#file').addEventListener('change', (e) => {
-  addFiles(e.target.files);
-  e.target.value = '';
-});
-document.addEventListener('paste', (e) => {
-  if (stage === 'import' && screen === 'workspace' && e.clipboardData.files.length) {
-    e.preventDefault();
-    addFiles(e.clipboardData.files);
-  }
-});
 document.addEventListener('input', (e) => {
   if (e.target.id === 'search') {
     let q = e.target.value.toLowerCase();
@@ -1231,4 +1058,3 @@ $('#modal').oncancel = (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') $('#hint').hidden = true;
 });
-render();

@@ -13,10 +13,16 @@
   </head>
   <body>
     <div id="app"></div>
-    <input id="file" type="file" accept=".pdf,.ppt,.pptx,image/*" multiple hidden />
+    <input id="file" type="file" accept=".pdf,.ppt,.pptx,.png,.jpg,.jpeg,.webp" multiple hidden />
     <dialog id="modal"></dialog>
     <div id="hint" role="tooltip" hidden></div>
     <div id="toast" role="status"></div>
+    <div id="announcements" class="sr-only" role="status"></div>
+    <div id="storage-warning" role="alert" hidden>
+      Browser storage unavailable. Changes may be lost on reload.
+    </div>
+    <script src="conversion.js"></script>
     <script src="app.js"></script>
+    <script src="import.js"></script>
   </body>
 </html>

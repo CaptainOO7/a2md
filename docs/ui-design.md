@@ -43,6 +43,8 @@ At 900 CSS pixels and below the sidebar starts collapsed and expands over the wo
 
 ## Workflow
 
+The [V0.3.0 hybrid import and conversion design](import-conversion-design.md) is pending visual and interaction acceptance. The V0.2.0 acceptance record below remains unchanged.
+
 ### Import
 
 - Drag/drop, file selection, and image paste; supported file types are PDF, PPT/PPTX and images.
@@ -53,7 +55,7 @@ At 900 CSS pixels and below the sidebar starts collapsed and expands over the wo
 
 - Document scan animation with cyan accents and simulated progress.
 - Stages: reading source, layout analysis, content extraction, Markdown generation.
-- Allow cancellation; return to import with queue intact.
+- Allow individual cancellation and retry while retaining successful results.
 - Production UI should never show arbitrary progress percentages; use indeterminate progress where measurement is unavailable.
 
 ### Review
@@ -91,7 +93,7 @@ Hover uses 120 ms, press 80 ms, sidebar width 200 ms, view changes 180 ms and co
 1. Load a clean browser profile at 1920×1080. Check the full mock page, wrapped paragraphs and line numbers. Compare expanded and collapsed navigation, three panes and the Preview tab.
 2. Repeat split review at 1280×800 and 768×1024. Check page fitting, independent scrolling and access to the last line.
 3. Edit long lines, blank lines, tabs and CJK text. Toggle wrap, drag a separator, use arrow keys and resize the window. Check selection, gutter positions, copy, download and rendered output.
-4. Select a sample, cancel conversion and verify the queue remains. Import local files, complete the simulation, sync, check history and cloud files, then reload.
+4. Select a sample, cancel conversion and verify retry is available. Import local files, complete the simulation, sync, check history and cloud files, then reload.
 5. Tab through controls and check focus rings, filename hints, modal Escape and reduced motion.
 
 Markdown rendering supports a limited subset. Visual verification targets Chrome. PDF controls and rendering depend on the browser. The prototype does not provide real conversion, authentication, uploads or permanent source storage.

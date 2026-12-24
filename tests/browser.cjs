@@ -1,0 +1,112 @@
+const fs = require('fs'),
+  { spawn } = require('child_process'),
+  assert = require('assert/strict');
+const path = require('node:path');
+const suite = process.argv[2];
+if (!['review', 'interaction', 'gallery'].includes(suite))
+  throw Error('Choose review, interaction or gallery');
+const rootDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'a2md-test-'));
+process.chdir(rootDir);
+fs.mkdirSync('shots');
+if (suite === 'gallery') console.log('Screenshots', path.join(rootDir, 'shots'));
+const chrome = spawn(
+  process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  [
+    '--headless=new',
+    '--remote-debugging-pipe',
+    '--no-first-run',
+    '--disable-background-networking',
+    '--disable-sync',
+    '--disable-extensions',
+    '--no-default-browser-check',
+    '--user-data-dir=' + fs.mkdtempSync(process.cwd() + '/test-'),
+    'about:blank',
+  ],
+  { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] },
+);
+const timeout = setTimeout(() => {
+  console.error('Browser suite timed out');
+  process.exitCode = 1;
+  chrome.kill();
+}, 150000);
+chrome.on('exit', () => {
+  clearTimeout(timeout);
+  if (Object.keys(callbacks).length) process.exitCode = 1;
+});
+let buf = '',
+  id = 0,
+  sid,
+  callbacks = {};
+chrome.stdio[4].setEncoding('utf8').on('data', (d) => {
+  let msgs = (buf + d).split('\0');
+  buf = msgs.pop();
+  for (let m of msgs) {
+    let o = JSON.parse(m);
+    if (o.method === 'Runtime.exceptionThrown') {
+      console.error(o.params.exceptionDetails);
+      process.exitCode = 1;
+    }
+    if (o.id) {
+      callbacks[o.id](o);
+      delete callbacks[o.id];
+    }
+  }
+});
+const call = (method, params = {}) =>
+  new Promise((res, rej) => {
+    callbacks[++id] = (o) => (o.error ? rej(Error(JSON.stringify(o.error))) : res(o.result));
+    chrome.stdio[3].write(JSON.stringify({ id, method, params, sessionId: sid }) + '\0');
+  });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const js = async (expression) => {
+  let r = await call('Runtime.evaluate', {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+    userGesture: true,
+  });
+  if (r.exceptionDetails) throw Error(r.exceptionDetails.exception.description);
+  return r.result.value;
+};
+async function size(width, height) {
+  await call('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await wait(300);
+}
+async function shot(name) {
+  await wait(320);
+  let r = await call('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync('shots/' + name + '.png', Buffer.from(r.data, 'base64'));
+  console.log(name);
+}
+async function open() {
+  const { errorText } = await call('Page.navigate', { url: 'http://127.0.0.1:8000/' });
+  assert(!errorText, errorText);
+  for (let i = 0; i < 100; i++) {
+    await wait(100);
+    if (await js('document.readyState==="complete" && !!document.querySelector(".main")')) return;
+  }
+  throw Error('The local preview did not finish loading');
+}
+async function click(action) {
+  await js('document.querySelector(\'[data-action="' + action + '"]\').click();true');
+  await wait(50);
+}
+(async () => {
+  let { targetId } = await call('Target.createTarget', { url: 'about:blank' });
+  sid = (await call('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  await call('Runtime.enable');
+  await size(1920, 1080);
+  await open();
+
+  await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs });
+})()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => chrome.kill());
