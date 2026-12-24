@@ -1,0 +1,366 @@
+/* Delivery extends the existing shell and native modal. */
+button.tag {
+  padding: 0;
+  background: none;
+  border: 0;
+  white-space: nowrap;
+}
+button.tag:hover {
+  text-decoration: underline;
+}
+#delivery-link:empty {
+  display: none;
+}
+.ship-dialog {
+  width: min(100%, 530px);
+  min-width: 0;
+}
+.ship-dialog.wide {
+  width: min(100%, 680px);
+}
+.overlay:has(.ship-dialog) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ship-title,
+.ship-source,
+.ship-controls,
+.ship-actions,
+.ship-tools,
+.ship-counts,
+.draft-note label,
+.fail-fixture {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ship-title {
+  justify-content: space-between;
+}
+.ship-title h1 {
+  font-size: 24px;
+  letter-spacing: -0.7px;
+  margin: 0;
+}
+.ship-title > strong,
+.ship-controls > span {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.ship-title h2 {
+  letter-spacing: -0.5px;
+}
+.ship-dialog p {
+  margin: 8px 0 16px;
+}
+.ship-dialog .field {
+  margin: 14px 0 0;
+}
+.ship-dialog input:not([type='checkbox']),
+.ship-dialog select,
+.ship-tools input,
+.ship-tools select {
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  font: inherit;
+}
+.ship-dialog input[type='checkbox'] {
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  cursor: pointer;
+}
+.ship-dialog .dialog-actions,
+.ship-actions,
+.ship-tools,
+.ship-counts,
+.ship-controls {
+  flex-wrap: wrap;
+}
+.ship-dialog .dialog-actions {
+  margin-top: 18px;
+}
+.ship-actions,
+.ship-row .ship-controls {
+  justify-content: flex-end;
+}
+.ship-actions > :first-child,
+.ship-dialog .dialog-actions:has([data-action='backreview']) > :first-child {
+  margin-right: auto;
+}
+.folder-pair,
+.comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.comparison {
+  grid-template-columns: 1fr 1fr;
+  font-size: 12px;
+  color: var(--secondary);
+  line-height: 1.7;
+  margin: 18px 0;
+}
+.comparison strong {
+  display: block;
+  color: var(--text);
+  font-size: 15px;
+}
+.target-path,
+.ship-empty,
+.legacy,
+.pick-list,
+.ship-list,
+.copy-text {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.target-path,
+.copy-text {
+  background: var(--side);
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+  padding: 12px 14px;
+  max-height: 112px;
+  overflow: auto;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.target-path:empty {
+  display: none;
+}
+.target-path span {
+  display: block;
+  color: var(--accent);
+  font: 12px system-ui;
+  margin-bottom: 4px;
+}
+.copy-text {
+  white-space: pre-wrap;
+  max-height: 50vh;
+  color: var(--secondary);
+}
+.pick-list {
+  max-height: 220px;
+  overflow: auto;
+  margin-top: 12px;
+}
+.ship-source {
+  padding: 12px 14px;
+  gap: 14px;
+}
+.ship-source strong,
+.ship-row strong {
+  font-size: 14px;
+  color: var(--text);
+  font-weight: 600;
+}
+.ship-source .icon,
+.ship-row > .icon {
+  color: var(--accent);
+  width: 21px;
+  height: 21px;
+}
+.ship-source small,
+.ship-row small,
+.comparison small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.draft-note,
+#ship-error,
+.fail-fixture {
+  font-size: 13px;
+  line-height: 1.55;
+  margin-top: 14px;
+}
+.draft-note {
+  border-left: 2px solid var(--warning);
+  padding: 5px 0 5px 12px;
+  color: var(--warning);
+}
+.draft-note label {
+  margin-top: 8px;
+  color: var(--text);
+}
+.fail-fixture {
+  font-size: 12px;
+  color: var(--muted);
+}
+#ship-error,
+.ship-row small.bad {
+  color: #f87171;
+}
+#ship-error:empty {
+  display: none;
+}
+.dispatch {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(22px, 5vw, 84px) clamp(16px, 4vw, 60px);
+}
+.dispatch section {
+  max-width: 1100px;
+  margin: auto;
+}
+.dispatch p,
+.legacy {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 9px 0 22px;
+}
+.ship-counts {
+  gap: 18px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.ship-list {
+  padding: 0;
+  margin: 18px 0;
+  list-style: none;
+  overflow: hidden;
+}
+.ship-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 24px minmax(0, 1.35fr) minmax(0, 1.2fr) minmax(140px, 0.9fr) auto;
+  gap: 16px;
+  color: var(--secondary);
+  font-size: 13px;
+  padding: 18px 20px;
+}
+.ship-row:hover {
+  background: var(--up);
+}
+.ship-source + .ship-source,
+.ship-row + .ship-row {
+  border-top: 1px solid var(--line);
+}
+.ship-row > div,
+.ship-source > div,
+.dispatch strong,
+.legacy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ship-row progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  accent-color: var(--cyan);
+  margin-top: 9px;
+  border: 0;
+}
+.ship-row progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.ship-row progress::-webkit-progress-value {
+  background: var(--cyan);
+}
+.ship-controls {
+  gap: 8px;
+}
+.history-tabs,
+.ship-tools {
+  margin: 16px 0;
+}
+.ship-tools input {
+  flex: 1;
+  min-width: 160px;
+}
+.ship-tools select {
+  max-width: 100%;
+}
+.legacy {
+  padding: 14px;
+  cursor: pointer;
+}
+.ship-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 60px 16px;
+  color: var(--secondary);
+}
+.ship-empty .icon {
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+}
+.main-head .sub,
+.flow-actions,
+.run-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 1150px) {
+  .ship-row {
+    grid-template-columns: 20px 1.4fr 1fr;
+    gap: 10px 16px;
+  }
+  .ship-row > :nth-child(4) {
+    grid-column: 2;
+  }
+  .ship-row .ship-controls {
+    grid-column: 3;
+  }
+  .top:has(.delivery-link) .crumb {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .top:has(.delivery-link) .prototype {
+    display: none;
+  }
+  .ship-row {
+    padding: 14px;
+  }
+  .ship-tools select {
+    flex: 1;
+  }
+}
+@media (max-width: 650px) {
+  .top:has(.delivery-link) .avatar,
+  .top:has(.delivery-link) .top-right .icon {
+    display: none;
+  }
+  .top:has(.delivery-link) .top-right {
+    gap: 4px;
+  }
+  .top:has(.delivery-link) .top-right button {
+    padding: 5px;
+    font-size: 11px;
+  }
+  .ship-title {
+    flex-wrap: wrap;
+  }
+  .ship-row {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .ship-row > :nth-child(n + 3),
+  .ship-row .ship-controls {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .folder-pair,
+  .comparison {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .ship-dialog {
+    padding: 16px;
+  }
+}

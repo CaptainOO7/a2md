@@ -71,7 +71,6 @@ const seeds = [
     size: '2.4 MB',
     pages: 4,
     md: defaultMD,
-    synced: false,
   },
   {
     name: 'product-roadmap.pptx',
@@ -79,7 +78,6 @@ const seeds = [
     size: '1.8 MB',
     pages: 3,
     md: '# Product Roadmap\n\n## Overview\n\nA focused roadmap for the next product release.\n\n## Priorities\n\n- Reliable document import\n- Structured extraction\n- Seamless cloud integration\n\n## Timeline\n\n| Phase | Goal |\n| --- | --- |\n| Q1 | Discovery |\n| Q2 | Launch |',
-    synced: true,
   },
   {
     name: 'meeting-notes.png',
@@ -87,7 +85,6 @@ const seeds = [
     size: '842 KB',
     pages: 1,
     md: '# Meeting Notes\n\n## Discussion\n\n- Confirm document workflow\n- Review conversion quality\n- Prepare next iteration\n\n## Action items\n\n- Refine workspace UX\n- Validate export format',
-    synced: false,
   },
 ];
 const storageKey = 'a2md-workspace-v3';
@@ -153,7 +150,9 @@ function save() {
   try {
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ docs, runs, prefs }, (key, val) => (key === 'url' ? undefined : val)),
+      JSON.stringify({ docs, runs, prefs, delivery }, (key, val) =>
+        key === 'url' ? undefined : val,
+      ),
     );
   } catch {
     storageFailed = true;
@@ -190,7 +189,7 @@ function sidebar() {
       .map(
         ([s, i, l]) =>
           '<button class="nav ' +
-          (screen === s ? 'active' : '') +
+          (screen === s || (screen === 'activity' && s === 'history') ? 'active' : '') +
           '" aria-label="' +
           l +
           '" data-action="nav:' +
@@ -222,7 +221,7 @@ function sidebar() {
           '<span class="doc-details"><strong>' +
           esc(d.name) +
           '</strong><small>' +
-          (d.synced ? 'Synced' : pageLabel(d)) +
+          esc(deliveryLabel(d)) +
           '</small></span></button>',
       )
       .join('') +
@@ -237,7 +236,9 @@ function header() {
     ib('Toggle sidebar', 'panel', 'collapse') +
     '<div class="brand"><span class="mark">' +
     I('logo') +
-    '</span><span>a<em>2</em>md</span></div><span class="crumb">Document workspace</span></div><div class="top-right"><span id="run-link">' +
+    '</span><span>a<em>2</em>md</span></div><span class="crumb">Document workspace</span></div><div class="top-right"><span id="delivery-link">' +
+    deliveryLink() +
+    '</span><span id="run-link">' +
     runLink() +
     '</span><button class="prototype inline" aria-describedby="disclosure" data-action="explain">' +
     I('info') +
@@ -255,9 +256,7 @@ function status() {
         ? outcome(selectedRun)
         : stage === 'import'
           ? 'Ready to import'
-          : D().synced
-            ? 'Cloud sync simulated'
-            : 'Conversion complete') +
+          : 'Conversion complete') +
     '</span></div><span>UTF-8 · Markdown</span></footer>'
   );
 }
@@ -357,16 +356,6 @@ for (const type of ['focusout', 'pointerout', 'scroll'])
     true,
   );
 
-function tag(d) {
-  return (
-    '<span class="tag ' +
-    (d.synced ? '' : 'unsynced') +
-    '">' +
-    I(d.synced ? 'check' : 'clock') +
-    (d.synced ? 'Synced' : 'Not synced') +
-    '</span>'
-  );
-}
 function review() {
   let d = D();
   const layout = compact.matches ? toolsFor(d).mobile : mode;
@@ -400,7 +389,7 @@ function review() {
     '</div></div></div><div class="head-actions">' +
     reviewActions(d) +
     btn('Export .md', 'download', 'download') +
-    btn(d.synced ? 'Sync again' : 'Sync to cloud', 'upload', 'sync', 'primary') +
+    btn(syncButton(d), 'upload', 'sync', 'primary') +
     '</div></div><div class="viewbar"><div class="seg" aria-label="View layout">' +
     (compact.matches
       ? [
@@ -852,10 +841,10 @@ function bindEditor(e) {
         (w) => (w.textContent = e.value.trim().split(/\s+/).filter(Boolean).length + ' words'),
       );
     const recent = $('.recent.active small');
-    if (recent) recent.textContent = pageLabel(D());
+    if (recent) recent.textContent = deliveryLabel(D());
     $('.status').outerHTML = status();
     const sync = $('[data-action="sync"]');
-    sync.lastElementChild.textContent = sync.title = 'Sync to cloud';
+    sync.lastElementChild.textContent = sync.title = syncButton(D());
     sync.setAttribute('aria-label', sync.title);
     refreshInspector();
   };
@@ -863,88 +852,38 @@ function bindEditor(e) {
   return measure;
 }
 function listView() {
-  let cloud = screen === 'cloud',
-    data = docs.map((d, i) => ({ d, i })).filter(({ d }) => !cloud || d.synced);
+  if (screen === 'deliveries') return deliveryPage();
+  if (screen === 'cloud' || screen === 'activity') return remotePage();
+  const data = docs;
   return (
     '<div class="list-page"><h1>' +
-    (cloud ? 'Cloud files' : 'Conversion history') +
+    'Conversion history' +
     '</h1>' +
-    (cloud ? '' : historyRuns()) +
+    historyTabs() +
+    historyRuns() +
     '<input class="searchbox" id="search" placeholder="Search documents" aria-label="Search documents"><div id="list">' +
     (data.length
       ? data
           .map(
-            ({ d, i }) =>
+            (d) =>
               '<div class="file-row" data-filename="' +
               esc(d.name.toLowerCase()) +
               '">' +
               glyph(d) +
               '<div class="doc-details"><strong>' +
-              esc(cloud ? nameMD(d) : d.name) +
+              esc(d.name) +
               '</strong><small>' +
-              esc(cloud ? d.destination || prefs.folder : d.size + ' · ' + pageLabel(d)) +
+              esc(d.size + ' · ' + pageLabel(d)) +
               '</small></div>' +
               tag(d) +
               btn('Open', 'file', 'open:' + d.id) +
               '</div>',
           )
           .join('')
-      : '<p >No simulated cloud uploads yet.</p>') +
+      : '<p >No local documents yet.</p>') +
     '</div></div>'
   );
 }
-function dialog(kind) {
-  restoreFocus = document.activeElement;
-  let sync = kind === 'sync';
-  $('#modal').innerHTML =
-    '<div class="overlay"><div class="dialog" role="dialog" aria-modal="true" aria-label="' +
-    (sync ? 'Cloud synchronization' : 'Settings') +
-    '"><div class="inline" style="justify-content:space-between"><h2>' +
-    (sync ? 'Sync to cloud' : 'Workspace settings') +
-    '</h2>' +
-    ib('Close', 'close', 'closemodal') +
-    '</div><p>' +
-    (sync
-      ? 'Upload ' +
-        esc(nameMD(D())) +
-        ' to a simulated cloud destination. No network upload will occur.'
-      : 'Configure the mock workspace destination.') +
-    '</p><label class="field">Cloud destination<select id="destination">' +
-    ['Demo cloud workspace', 'Research vault', 'Personal archive']
-      .map((x) => '<option ' + (prefs.destination === x ? 'selected' : '') + '>' + x + '</option>')
-      .join('') +
-    '</select></label><label class="field">Destination folder<input id="folder" value="' +
-    esc(prefs.folder) +
-    '"></label><div class="dialog-actions"><button class="secondary" data-action="closemodal">Cancel</button><button class="primary" data-action="' +
-    (sync ? 'confirmsync' : 'saveprefs') +
-    '">' +
-    I(sync ? 'upload' : 'check') +
-    (sync ? 'Simulate upload' : 'Save settings') +
-    '</button></div></div></div>';
-  $('#modal').showModal();
-  $('#destination').focus();
-}
-function sync() {
-  prefs.destination = $('#destination').value;
-  prefs.folder = $('#folder').value || '/';
-  let d = D();
-  $('#modal .dialog').innerHTML =
-    '<h2>Synchronizing Markdown</h2><p>' +
-    esc(nameMD(d)) +
-    ' · Simulated upload</p><div class="progress-track"><div class="progress-fill" id="syncprogress" style="width:15%"></div></div>';
-  setTimeout(() => {
-    if ($('#syncprogress')) $('#syncprogress').style.width = '75%';
-  }, 300);
-  setTimeout(() => {
-    d.synced = true;
-    d.destination = prefs.destination + ' · ' + prefs.folder;
-    save();
-    closeDialog();
-    render();
-    toast('Simulated sync complete · ' + nameMD(d));
-  }, 1050);
-}
-
 function bindResize() {
   const panes = [...document.querySelectorAll('.pane')];
   document.querySelectorAll('.divider').forEach((div) => {
@@ -1053,20 +992,10 @@ document.addEventListener('click', async (e) => {
       break;
     case 'sync':
     case 'settings':
-      dialog(a);
+      prepareDelivery(b, a === 'settings' ? [] : [D()]);
       break;
     case 'closemodal':
       closeDialog();
-      break;
-    case 'confirmsync':
-      sync();
-      break;
-    case 'saveprefs':
-      prefs.destination = $('#destination').value;
-      prefs.folder = $('#folder').value;
-      save();
-      closeDialog();
-      toast('Settings saved locally');
       break;
     case 'copy':
       try {
@@ -1097,6 +1026,7 @@ document.addEventListener('input', (e) => {
   }
 });
 function closeDialog() {
+  $('#modal').onsubmit = null;
   $('#modal').close();
   $('#modal').removeAttribute('aria-labelledby');
   $('#modal').removeAttribute('aria-describedby');
@@ -1105,7 +1035,7 @@ function closeDialog() {
 }
 $('#modal').oncancel = (e) => {
   e.preventDefault();
-  if (!$('#syncprogress')) closeDialog();
+  closeDialog();
 };
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') $('#hint').hidden = true;

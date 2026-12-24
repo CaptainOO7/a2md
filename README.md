@@ -4,7 +4,11 @@ A desktop-first, single-page document workspace for transforming PDFs, presentat
 
 ## Status
 
-**V0.4.0 UI prototype** (`v0.4.0-ui-prototype`) is approved for release with individual review and revision-bound approval. See the [acceptance record and test guide](docs/review-verification-design.md#v040-release-acceptance).
+**V0.5.0 cloud synchronization and knowledge delivery** (`v0.5.0-ui-prototype`) is the released UI prototype baseline. See the [acceptance record](docs/cloud-synchronization-design.md#v050-release-acceptance).
+
+Choose **Sync to cloud** in review or **Sync selected** in batch results. Approve a revision or explicitly acknowledge draft delivery. Use **Cloud files** to inspect the saved Markdown and **History → Synchronization** to revisit attempts. All delivery stays inside this browser. See the [delivery design and test guide](docs/cloud-synchronization-design.md).
+
+**V0.4.0 UI prototype** (`v0.4.0-ui-prototype`) introduced individual review and revision-bound approval. See the [acceptance record and test guide](docs/review-verification-design.md#v040-release-acceptance).
 
 Choose **New document → Verification demo → Convert to Markdown**. Open **Verify** to navigate the editable outline or inspect three predefined findings. Select **Missing Recall row** to compare the original table and the Markdown. Correct a discrepancy before confirming resolution, or dismiss it with a reason. Review and approval are individual decisions and never trigger synchronization. Other imports support manual review only.
 

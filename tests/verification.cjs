@@ -46,13 +46,19 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await check('mode==="split"&&$("#inspector").hidden&&reviewLabel(D())==="Not reviewed"');
   // Seed the previous storage shape, including an interrupted job and an edited result.
   await js(
-    `localStorage.setItem(storageKey,JSON.stringify({docs:[{...seeds[0],id:'existing',runId:'prior',md:'旧 edits',synced:true,output:'existing.md',imported:true}],prefs:{},runs:[{id:'prior',items:[{status:'converted',reviewId:'existing',name:'report.pdf',output:'existing.md',imported:true,id:'old',type:'PDF'},{status:'processing',id:'pending',name:'notes.pdf',imported:true,type:'PDF',output:'notes.md'}]}]}))`,
+    `localStorage.setItem(storageKey,JSON.stringify({docs:[{...seeds[0],id:'existing',runId:'prior',md:'旧 edits',synced:true,output:'existing.md',imported:true}],prefs:{destination:'Research vault',folder:'/Notes/'},runs:[{id:'prior',items:[{status:'converted',reviewId:'existing',name:'report.pdf',output:'existing.md',imported:true,id:'old',type:'PDF'},{status:'processing',id:'pending',name:'notes.pdf',imported:true,type:'PDF',output:'notes.md'}]}]}))`,
   );
   await open();
   await check(
-    'selectedRun.items[1].status==="interrupted"&&D().md==="旧 edits"&&D().synced&&reviewLabel(D())==="Not reviewed"&&D().revision===1',
+    'selectedRun.items[1].status==="interrupted"&&D().md==="旧 edits"&&D().legacySync&&!currentCopy(D())&&reviewLabel(D())==="Not reviewed"&&D().revision===1',
+  );
+  await check(
+    'prefs.destination==="Research vault" && prefs.folder==="/Notes/" && !delivery.files.length && !delivery.history.length',
   );
   await click('review:existing');
+  await click('sync');
+  await check('$("#destination").value==="research" && $("#folder").value==="/Notes/"');
+  await click('closemodal');
   await click('inspect');
   await check('!D().findings && $("#inspector").textContent.includes("Original unavailable")');
   await click('tool:findings');
@@ -65,9 +71,9 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await check('!approvedNow(D())&&document.activeElement.dataset.action==="approve"');
   await click('approve');
   await confirm();
-  await check('approvedNow(D())&&D().synced');
+  await check('approvedNow(D())&&D().legacySync&&!currentCopy(D())');
   await edit('plain');
-  await check('!approvedNow(D())&&!D().synced&&reviewLabel(D())==="Changes since approval"');
+  await check('!approvedNow(D())&&!currentCopy(D())&&reviewLabel(D())==="Changes since approval"');
   await click('tool:outline');
   await check('!$(".outline-link")');
   const text =
@@ -95,7 +101,7 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await check('document.activeElement.dataset.line==="85"');
   await click('approve');
   await confirm();
-  await check('approvedNow(D())&&!D().synced');
+  await check('approvedNow(D())&&!currentCopy(D())');
   await open();
   await check('approvedNow(D())&&D().md.includes("段落")&&D().runId==="prior"');
   console.log(
@@ -114,7 +120,7 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await check('approvedNow(D())&&D().id==="existing"&&!!scheduler.current');
   await press('.run-entry');
   await press('.item:first-child button');
-  await check('D().verificationDemo && !D().synced && !D().review.started');
+  await check('D().verificationDemo && !currentCopy(D()) && !D().review.started');
   await click('inspect');
   await click('start-review');
   await click('tool:findings');
@@ -203,7 +209,7 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
   await confirm();
   await click('approve');
   await confirm();
-  await check('approvedNow(D()) && !D().synced && !blockers(D()).length');
+  await check('approvedNow(D()) && !currentCopy(D()) && !blockers(D()).length');
   const id = await js('D().id');
   await click('wrap');
   await click('mode:three');

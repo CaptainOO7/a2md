@@ -79,10 +79,12 @@ Local images use their decoded dimensions. Local PDFs open inside the browser PD
 
 ### Cloud synchronization
 
-- Explicit toolbar action opens mock destination and folder selection.
-- Confirm, simulate upload, then display synced state without navigating away.
-- Edits mark the document as unsynced; history and cloud files expose local demo state.
-- No credentials, cloud services, or external file transmission.
+The owner [accepted the V0.5.0 synchronization workflow](cloud-synchronization-design.md#v050-release-acceptance). The [delivery design](cloud-synchronization-design.md) extends the existing review toolbar and batch results with shared preparation, explicit draft consent, a sequential queue and conflict decisions.
+
+- Quick sync keeps the current review workspace open. Select its header activity indicator to see progress or results. Batch confirmation opens the delivery queue. Conversion remains independently accessible.
+- Preserve the editor during progress. Editing never triggers an upload.
+- Inspect read-only Markdown copies in Cloud files. Use the delivery status for document history and History for all attempts.
+- Use compact responsive rows, existing dialogs and text labels alongside status colors. All destinations are simulated locally.
 
 ## Motion and interaction
 

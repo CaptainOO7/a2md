@@ -126,7 +126,6 @@ function editMarkdown(doc, value) {
   if (value === doc.md) return false;
   doc.md = value;
   doc.revision++;
-  doc.synced = false;
   doc.reviewed = false;
   // A missing block can be restored anywhere. Exact anchors alone cannot prove
   // an edit was unrelated, so every addressed demo finding gets a new check.

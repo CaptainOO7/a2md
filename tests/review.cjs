@@ -138,11 +138,12 @@ module.exports = async ({ js, call, wait, size, shot, open, click, assert, fs })
   await key('Escape');
   await ok('!$("#modal").open');
   await click('sync');
+  await js('$("#ack").click()');
   await click('confirmsync');
-  await wait(1200);
-  await ok('D().synced');
+  await wait(4600);
+  await ok('delivery.files.length===1 && matchesCopy(delivery.files[0], D())');
   await click('nav:cloud');
-  await ok('document.querySelectorAll(".file-row").length===2');
+  await ok('document.querySelectorAll(".remote-row").length===1');
   await click('nav:history');
   await ok('document.querySelectorAll(".file-row").length===3');
   console.log('PASS dialog sync cloud history');

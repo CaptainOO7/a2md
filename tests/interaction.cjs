@@ -72,7 +72,7 @@ module.exports = async ({ js, call, wait, open, click, assert }) => {
   await click('retryall');
   await until('totals(selectedRun).converted===1');
   await trigger('.item:first-child button');
-  await ok('!!scheduler.current && D().name==="report.pdf" && !D().synced');
+  await ok('!!scheduler.current && D().name==="report.pdf" && !currentCopy(D())');
   await trigger('.batch-back');
   await click('cancelall');
   await ok('docs.length===2 && totals(selectedRun).canceled===2');
