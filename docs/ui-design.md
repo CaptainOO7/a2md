@@ -1,4 +1,4 @@
-# a2md · UI/UX design baseline
+# a2md · V0.2.0 UI design
 
 ## Goal and scope
 
@@ -9,7 +9,7 @@ Design a modern, high-tech SPA for importing PDF/PPT/images, converting them to 
 - Hybrid precision minimalist and developer-workspace aesthetic.
 - Dark theme, graphite surfaces, selective indigo and cyan accents.
 - Persistent, desktop-first multi-pane workspace with balanced information density.
-- Visual identity: lowercase **a2md**, highlighted numeral 2; transformation is the core concept.
+- Visual identity: lowercase **a2md**, highlighted numeral 2; a provisional folded page and arrow identify the header and favicon.
 
 ## Design tokens
 
@@ -20,20 +20,26 @@ Design a modern, high-tech SPA for importing PDF/PPT/images, converting them to 
 | Panel | #151820 |
 | Elevated | #1C202C |
 | Border | #2B303C |
-| Primary action | #6366F1 |
-| Focus / active | #818CF8 |
+| Primary action | #686AE8 |
+| Focus / active | #A5A7FA |
 | Intelligent processing | #22D3EE |
-| Success | #22C55E |
-| Warning | #F59E0B |
-| Error | #EF4444 |
+| Success | #4ADE80 |
+| Warning | #F6C875 |
+| Primary text | #F1F3F8 |
+| Secondary text | #BFC7D6 |
+| Muted metadata | #929BAD |
+
+CSS custom properties in `web/style.css` define the palette. Filled primary buttons darken the indigo slightly for white text contrast. Cyan highlights processing.
 
 Preferred typography: Inter for UI, JetBrains Mono for the editor, system and CJK fallback fonts. Use a 4px spacing grid, compact controls, 6–12px radii, restrained lighting, clear focus states and reduced-motion support. The prototype uses font stacks rather than fetching external fonts.
 
 ## Shell and layout
 
-The header, sidebar, main workspace and status bar persist across states. Target dimensions: header ~52px, sidebar ~224px expanded / 56px collapsed, toolbar ~48px, status bar ~28px; flexible main panels. The prototype may differ slightly as dimensions are refined.
+The 48 px header contains the brand, navigation toggle, workspace settings and a compact Prototype mode disclosure. Hover, focus or activate the disclosure to read what stays local. The 228 px sidebar collapses to 56 px. Each recent file has a full accessible name and a tooltip. The status bar occupies 26 px.
 
-Sidebar provides new document, workspace, conversion history, cloud files, recent documents and settings. The main workspace uses independently scrolling panels. Responsive layouts reduce sidebar width and stack document panes on narrow screens.
+The document title and actions use a 64 px row followed by a 36 px layout toolbar. Desktop panels have 16 px outer spacing, 8 px corners, 40 px headers and 32 px footers. Drag the 10 px separators or focus one and use Left/Right to adjust the proportions. Pane contents scroll independently.
+
+At 900 CSS pixels and below the sidebar starts collapsed and expands over the workspace. Panels stack vertically with a minimum height of 320 px. Three-pane mode stacks at 1160 px and below. Stacked panels use vertical scrolling instead of horizontal dividers.
 
 ## Workflow
 
@@ -53,11 +59,21 @@ Sidebar provides new document, workspace, conversion history, cloud files, recen
 ### Review
 
 - Default source + Markdown split with resizable panels.
-- Source preview includes page navigation, thumbnails, zoom and fit. Imported PDF/image preview depends on browser support; PPT and other example views are mocked.
-- Markdown editor includes line numbers, basic syntax highlighting, editing, copy, and local download.
+- Sample pages have thumbnails, previous/next controls and a visible mock label. Imported presentations use a mock page.
+- The Markdown editor starts with soft wrapping enabled. The Word wrap toggle exposes its pressed state. Copy and export use the original Markdown string.
 - Rendered preview supports basic headings, emphasis, lists and tables.
 - View modes: source only, split, Markdown, editor + preview, three panes.
 - Keep source immutable when editing output. Contextual source highlighting and synchronized navigation are future design candidates.
+
+### Editor geometry
+
+The native textarea owns selection, input, caret and scrolling. An aria-hidden syntax layer uses one block per logical line, including empty lines. It shares the textarea’s 13.5 px monospace font, 22 px line height, tab stops, padding, wrapping and client width. Highlighting changes color only. The gutter measures each block after input, wrap changes and ResizeObserver notifications. Scrolling translates the syntax layer in both axes and the gutter vertically. Focus highlights the current logical line unless text is selected.
+
+### Viewer geometry
+
+Fit page uses the smaller ratio of available width and height to intrinsic page dimensions. Fit width uses the width ratio alone. Actual size means one CSS pixel per source pixel for images and the original CSS dimensions for mock pages. A separate wrapper reserves the scaled scroll area. The panel observer recalculates fit after sidebar, divider and viewport changes. Manual zoom keeps its own scale.
+
+Local images use their decoded dimensions. Local PDFs open inside the browser PDF viewer, which owns page navigation and zoom. The app does not infer page counts for imports. File object URLs expire on reload, after which the saved demo uses a labeled mock preview. No extraction occurs.
 
 ### Cloud synchronization
 
@@ -68,12 +84,26 @@ Sidebar provides new document, workspace, conversion history, cloud files, recen
 
 ## Motion and interaction
 
-Use short transitions for hover, press, sidebar collapse and view switching; reserve purposeful scanning animation for processing. Respect reduced-motion preferences. Avoid excessive glow, decorative dashboard metrics, excessive density or full-screen modal workflows.
+Hover uses 120 ms, press 80 ms, sidebar width 200 ms, view changes 180 ms and confirmation toasts 250 ms. Dragging has no transition. Reduced motion disables CSS animations and transitions while simulated operations continue.
 
-## Verification and limitations
+## Review checklist
 
-The imported prototype passed JavaScript syntax validation and six UI rendering smoke checks. Live browser visual testing has not been verified. Source document metadata and extracted Markdown for imports are simulated; Markdown rendering is intentionally limited, editing and download are functional. No production conversion, file archive, authentication, synchronization or API architecture is included.
+1. Load a clean browser profile at 1920×1080. Check the full mock page, wrapped paragraphs and line numbers. Compare expanded and collapsed navigation, three panes and the Preview tab.
+2. Repeat split review at 1280×800 and 768×1024. Check page fitting, independent scrolling and access to the last line.
+3. Edit long lines, blank lines, tabs and CJK text. Toggle wrap, drag a separator, use arrow keys and resize the window. Check selection, gutter positions, copy, download and rendered output.
+4. Select a sample, cancel conversion and verify the queue remains. Import local files, complete the simulation, sync, check history and cloud files, then reload.
+5. Tab through controls and check focus rings, filename hints, modal Escape and reduced motion.
 
-## Next milestone
+Markdown rendering supports a limited subset. Visual verification targets Chrome. PDF controls and rendering depend on the browser. The prototype does not provide real conversion, authentication, uploads or permanent source storage.
 
-Review the actual UI for hierarchy, proportions, typography, whitespace, discoverability, resize behavior and responsive interaction. Iterate via pull requests before choosing backend technology.
+## V0.2.0 visual acceptance
+
+The project owner reviewed all ten screenshots and approved implementation `4ffd6e2f654eb87909ba01bbac6716cdb045d975` as the visual design baseline. The owner's subjective rating was **8.5/10**, up from **7.3/10** for V0.1.0.
+
+| Review area | Decision |
+| --- | --- |
+| Default split, collapsed sidebar, three panes and rendered Markdown | Accepted |
+| Import, conversion visualization and cloud synchronization dialog | Accepted |
+| Laptop (1280×800) and tablet (768×1024) layouts | Acceptable. Further responsive refinements are deferred and do not block this milestone. |
+
+Chrome functional regression checks passed. The copy check verified the Markdown payload using a clipboard substitute. Safari and Firefox remain unverified. This approval covers the frontend prototype only. Document conversion and cloud synchronization remain simulated.
