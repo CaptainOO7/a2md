@@ -4,17 +4,17 @@ A desktop-first, single-page document workspace for transforming PDFs, presentat
 
 ## Status
 
-**v0.1.0-ui-prototype** — frontend design baseline. Document conversion and cloud synchronization are simulated. No backend, API keys, actual extraction, or cloud uploads are implemented.
+**v0.2.0-ui-prototype** — visual refinement for UI review. Document conversion and cloud synchronization are simulated. No backend, API keys, actual extraction, or cloud uploads are implemented.
 
 ## Run locally
 
 ```sh
 git clone https://github.com/CaptainOO7/a2md.git
 cd a2md
-python3 -m http.server 8000 --directory web
+python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
-Open http://localhost:8000. No dependencies or build command are required.
+Open http://127.0.0.1:8000/. No dependencies or build command are required.
 
 ## Prototype
 
@@ -31,7 +31,7 @@ web/                  Buildless HTML, CSS, and JavaScript SPA
 docs/ui-design.md     Agreed design direction and detailed UI specification
 ```
 
-The UI source is imported unchanged from the initial deployed prototype. Private hosting configuration is deliberately excluded from this public repository.
+See [UI design and verification](docs/ui-design.md) for the editor, viewer and responsive layout decisions. Private hosting configuration is deliberately excluded from this public repository.
 
 ## Development
 
