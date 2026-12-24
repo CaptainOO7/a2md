@@ -43,7 +43,7 @@ At 900 CSS pixels and below the sidebar starts collapsed and expands over the wo
 
 ## Workflow
 
-The [V0.3.0 hybrid import and conversion design](import-conversion-design.md) is pending visual and interaction acceptance. The V0.2.0 acceptance record below remains unchanged.
+The owner approved the [V0.3.0 hybrid import and conversion experience](import-conversion-design.md#v030-release-acceptance) for release. It builds on the V0.2.0 shell and review workspace documented here.
 
 ### Import
 

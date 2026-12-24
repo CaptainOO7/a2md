@@ -1,6 +1,6 @@
 # a2md V0.3.0 import and conversion
 
-**Pending visual and interaction acceptance.** The [approved V0.2.0 shell](ui-design.md) remains the released baseline. The hybrid workflow is a browser-local simulation.
+**Approved for release as `v0.3.0-ui-prototype`.** The hybrid workflow retains the [approved V0.2.0 shell](ui-design.md). Conversion and cloud synchronization remain simulated.
 
 ## Product decisions
 
@@ -61,4 +61,28 @@ With the README preview running, use Node 24 and installed Chrome. The browser s
 | `node tests/browser.cjs review` | Focus, reduced motion, viewer, five layouts, resizing, long CJK edits, wrap alignment, preview, copy payload, real local download, sync and history |
 | `node tests/browser.cjs gallery` | File input, sequential mixed run, retry, batch review edits, single completion, interruption, viewport overflow and 15 PNGs in the printed temporary directory |
 
-Browser tests use test fixtures, synthetic clipboard and drag events, and a substitute clipboard writer. Native OS dialogs, assistive technology speech, Safari and Firefox require separate manual testing. Inspect the desktop, laptop and tablet PNGs before design acceptance.
+Browser tests use test fixtures, synthetic clipboard and drag events, and a substitute clipboard writer. Safari, Firefox, native operating-system file acquisition and assistive technology speech remain unverified.
+
+## V0.3.0 release acceptance
+
+The owner reviewed and accepted all 15 screenshots for implementation `2c1057a4a7367419896269fa9cdbb4019f309118` and approved release. The subjective UI/UX rating rose from **8.5/10** for V0.2.0 to **9.0/10**. No blocking visual defects were identified.
+
+| Captures | Accepted views |
+| --- | --- |
+| 01–04 | Empty import, single and batch preparation, validation feedback |
+| 05–06 | Single and sequential batch conversion |
+| 07–10 | Mixed results, interrupted recovery, successful results and batch-to-review navigation |
+| 11–14 | Laptop preparation, progress and results, plus tablet preparation |
+| 15 | V0.2.0 split review regression |
+
+All five deterministic scheduler tests and all three Chrome suites passed during implementation. This acceptance covers the frontend prototype. Closing the page interrupts unfinished conversions. Original file bytes are not persisted, so retrying an imported item after reload requires source reselection. Concurrent tabs do not coordinate changes. Markdown rendering supports a limited subset of formats.
+
+### Deferred improvements
+
+These items do not block release and remain open for future milestones.
+
+- Distinguish duplicate source filenames in Recent documents.
+- Improve the display of long output filenames on tablets.
+- Refine the status bar wording during preparation.
+- Consider hiding zero-count failure categories when every file succeeds.
+- Evaluate usability and responsiveness with queues of 20, 50 and 100 documents.
