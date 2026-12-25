@@ -204,7 +204,7 @@ module.exports = async (
     await click('skip');
     await section('about');
     await ok(
-      '$(".about-name").textContent.includes("V0.7.0 · UI prototype") && !$(".about-name").textContent.includes("Pending")',
+      '$(".about-name p").textContent==="V0.8.0 · UI prototype"',
     );
     await capture('41-about');
     await section('storage');
@@ -263,7 +263,7 @@ module.exports = async (
     await click('restore-workspace');
     await loadFile(path);
     await ok(
-      '!$("#continue-restore").disabled&&document.querySelectorAll("#restore-preview dd").length===9',
+      '!$("#continue-restore").disabled&&document.querySelectorAll("#restore-preview tbody tr").length===9',
     );
   };
   const restoreConfirm = async () => {
@@ -428,6 +428,10 @@ module.exports = async (
   await focusRun('visit');
   await guardShot('37-conversion-guard');
   await focusRun('visit');
+  await key('Tab', 9);
+  await ok(
+    'document.activeElement.matches(".settings-content a")&&document.activeElement.href.includes("settings-application-management-design")',
+  );
   await key('Tab', 9);
   await ok('document.activeElement.dataset.action==="reset-prefs"');
   await focusRun('visit');

@@ -70,6 +70,18 @@ const retryableSync = (j) => ['failed', 'interrupted'].includes(j.status);
 const deliveryBusy = (r) => r.jobs.some(inFlight);
 const matchesCopy = (file, d) =>
   file.docId === d.id && file.revision === d.revision && file.md === d.md;
+function uniqueCopyName(store, s) {
+  let name = s.filename,
+    i = 2;
+  const stem = name.replace(/\.md$/i, '');
+  while (remoteAt(store, s, name)) name = stem + '-' + i++ + '.md';
+  return name;
+}
+function copyContext(store, d) {
+  return store.files
+    .filter((f) => f.docId === d.id)
+    .map((f) => ({ file: f, current: matchesCopy(f, d) }));
+}
 function remoteAt(store, s, filename = s.filename) {
   return store.files.find(
     (f) =>
@@ -192,7 +204,7 @@ class DeliveryQueue {
     j.status = 'queued';
     this.advance(run);
   }
-  decide(run, j, version, choice) {
+  decide(run, j, version, choice, proposal) {
     if (
       this.current !== run ||
       !run.jobs.includes(j) ||
@@ -204,17 +216,15 @@ class DeliveryQueue {
     if (!current || version !== current.version || version !== j.target) {
       return this.checkConflict(run, j);
     }
+    const proposed = choice === 'keep' ? uniqueCopyName(this.store, j.snapshot) : null;
+    if (choice === 'keep' && proposal !== undefined && proposal !== proposed) return false;
     j.decision = choice;
     if (choice === 'skip') {
       finishDelivery(this.store, run, j, 'skipped');
       this.advance(run);
       return;
     }
-    if (choice === 'keep') {
-      let i = 2;
-      const stem = j.filename.replace(/\.md$/i, '');
-      while (remoteAt(this.store, j.snapshot, j.filename)) j.filename = stem + '-' + i++ + '.md';
-    }
+    if (proposed) j.filename = proposed;
     this.upload(run, j);
     this.notify(run);
   }
@@ -266,4 +276,36 @@ class DeliveryQueue {
     this.store.files.unshift(file);
     finishDelivery(this.store, run, j, 'succeeded');
   }
+}
+
+function deliveryCounts(run) {
+  const counts = {
+    queued: 0,
+    synchronizing: 0,
+    succeeded: 0,
+    failed: 0,
+    skipped: 0,
+    canceled: 0,
+    interrupted: 0,
+    conflict: 0,
+  };
+  for (const j of run.jobs) counts[j.status]++;
+  return counts;
+}
+function activityText(conversion, deliveryRun, storageError) {
+  const parts = [];
+  if (storageError) parts.push('Storage unavailable');
+  if (deliveryRun) {
+    const c = deliveryCounts(deliveryRun);
+    if (c.conflict) parts.push('Delivery conflict');
+    if (c.synchronizing) parts.push(c.synchronizing + ' uploading');
+    if (c.queued) parts.push(c.queued + ' waiting to upload');
+  }
+  if (conversion) {
+    const processing = conversion.items.filter((i) => i.status === 'processing').length;
+    const queued = conversion.items.filter((i) => i.status === 'queued').length;
+    if (processing) parts.push(processing + ' converting');
+    if (queued) parts.push(queued + ' waiting to convert');
+  }
+  return parts.join(' · ');
 }

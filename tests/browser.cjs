@@ -16,16 +16,35 @@ if (
     'library-gallery',
     'settings',
     'settings-gallery',
+    'performance',
+    'zoom',
+    'consolidation',
+    'consolidation-gallery',
+    'acceptance-gallery',
+    'responsive',
+    'accessibility',
     'backup',
   ].includes(suite)
 )
   throw Error(
-    'Choose review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery or backup',
+    'Choose review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
   );
 const rootDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'a2md-test-'));
 process.chdir(rootDir);
 fs.mkdirSync('shots');
 if (suite.includes('gallery')) console.log('Screenshots', path.join(rootDir, 'shots'));
+const profile = fs.mkdtempSync(process.cwd() + '/test-');
+if (suite === 'zoom') {
+  const factor = Number(process.argv[3]);
+  assert([1.25, 1.5, 2].includes(factor), 'Choose a zoom factor of 1.25, 1.5 or 2');
+  // Only this disposable profile uses Chrome's native zoom preference.
+  fs.mkdirSync(profile + '/Default');
+  fs.writeFileSync(
+    profile + '/Default/Preferences',
+    JSON.stringify({ partition: { default_zoom_level: { x: Math.log(factor) / Math.log(1.2) } } }),
+  );
+  console.log('Screenshots', path.join(rootDir, 'shots'));
+}
 const chrome = spawn(
   process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   [
@@ -36,7 +55,8 @@ const chrome = spawn(
     '--disable-sync',
     '--disable-extensions',
     '--no-default-browser-check',
-    '--user-data-dir=' + fs.mkdtempSync(process.cwd() + '/test-'),
+    '--user-data-dir=' + profile,
+    ...(suite === 'zoom' ? ['--window-size=1920,1080'] : []),
     'about:blank',
   ],
   { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] },
@@ -125,13 +145,22 @@ async function click(action) {
   sid = (await call('Target.attachToTarget', { targetId, flatten: true })).sessionId;
   await call('Runtime.enable');
   if (
+    [
+      'performance',
+      'zoom',
+      'consolidation',
+      'consolidation-gallery',
+      'acceptance-gallery',
+      'responsive',
+      'accessibility',
+    ].includes(suite) ||
     suite.startsWith('delivery') ||
     suite.startsWith('library') ||
     suite.startsWith('settings') ||
     suite === 'backup'
   )
     await call('Network.enable');
-  await size(1920, 1080);
+  if (suite !== 'zoom') await size(1920, 1080);
   await open();
 
   await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs });

@@ -370,7 +370,7 @@ function decodeBackup(raw) {
     textValue(raw) &&
       raw.length <= backupLimit &&
       new TextEncoder().encode(raw).length <= backupLimit,
-    'Backup exceeds 32 MiB.',
+    'Backup exceeds ' + backupSizeLabel + '.',
   );
   let b;
   try {
@@ -392,7 +392,7 @@ function encodeBackup(w) {
   const raw = JSON.stringify({
     format: backupFormat,
     schemaVersion: 1,
-    applicationVersion: '0.7.0',
+    applicationVersion: '0.8.0',
     exportedAt: nowISO(),
     workspace: JSON.parse(workspaceText(w)),
   });
@@ -408,3 +408,8 @@ function replaceWorkspace(live, candidate, since, current, write) {
   write(raw);
 }
 const clearAllowed = (ack, value) => ack && value === 'CLEAR WORKSPACE';
+
+const backupSizeLabel = backupLimit / (1024 * 1024) + ' MiB';
+function exportMetadata(raw) {
+  return { at: JSON.parse(raw).exportedAt, size: new TextEncoder().encode(raw).length };
+}

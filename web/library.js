@@ -67,7 +67,7 @@ function changeLifecycle(d, action, documents, lib, conversions, deliveries) {
     d.lifecycle = 'trash';
     d.trashedAt = time;
   } else if (action === 'restore' && d.lifecycle === 'trash') {
-    d.lifecycle = d.previousLifecycle === 'archived' ? 'archived' : 'active';
+    d.lifecycle = restorationTarget(d);
     delete d.previousLifecycle;
     delete d.trashedAt;
   } else if (action === 'delete' && d.lifecycle === 'trash') {
@@ -81,7 +81,8 @@ function queryDocuments(lib, documents, q, deliveryStatus) {
   const terms = libraryKey(q.search).split(/\s+/).filter(Boolean);
   const collections = new Map(lib.collections.map((c) => [c.id, c.name]));
   const tags = new Map(lib.tags.map((t) => [t.id, t.name]));
-  const hits = new Set();
+  const hits = new Set(),
+    matchedTerms = new Map();
   const rows = documents.filter((d) => {
     if (
       d.lifecycle !== q.scope ||
@@ -112,6 +113,7 @@ function queryDocuments(lib, documents, q, deliveryStatus) {
     const body = libraryKey(d.md);
     if (!missing.every((t) => body.includes(t))) return false;
     hits.add(d.id);
+    matchedTerms.set(d.id, missing);
     return true;
   });
   rows.sort((a, b) => {
@@ -122,5 +124,77 @@ function queryDocuments(lib, documents, q, deliveryStatus) {
       q.sort === 'revision' ? left - right : librarySort.compare(left || '', right || '');
     return order * (q.desc ? -1 : 1) || a.id.localeCompare(b.id);
   });
-  return { rows, hits };
+  return { rows, hits, matchedTerms };
+}
+
+function filterChips(q, lib) {
+  const names = {
+    collection: 'Collection',
+    review: 'Review',
+    delivery: 'Delivery',
+    format: 'Format',
+    source: 'Source',
+  };
+  return Object.keys(names)
+    .filter((k) => q[k])
+    .map((k) => [
+      k,
+      names[k] +
+        ' · ' +
+        (k === 'collection'
+          ? lib.collections.find((c) => c.id === q[k])?.name || 'Uncollected'
+          : q[k]),
+    ])
+    .concat(q.tags.map((id) => ['tags:' + id, 'Tag · ' + lib.tags.find((t) => t.id === id)?.name]));
+}
+function selectionExtent(u) {
+  const n = u.selection.size,
+    total = u.matches.length;
+  return { rendered: Math.min(total, u.limit), total, selected: n, all: n > 0 && n === total };
+}
+function excerptParts(md, terms) {
+  const source = md.normalize('NFC').trim(),
+    folded = source.toLowerCase();
+  // Folded offsets can differ for characters such as capital dotted I.
+  const offset = (i) => {
+    if (source.length === folded.length) return i;
+    let pos = 0,
+      n = 0;
+    for (const c of source) {
+      if (n >= i) break;
+      pos += c.length;
+      n += c.toLowerCase().length;
+    }
+    return pos;
+  };
+  const matches = terms
+    .map((t) => [folded.indexOf(t), t])
+    .filter(([i]) => i >= 0)
+    .sort((a, b) => a[0] - b[0] || b[1].length - a[1].length);
+  if (!matches.length) return [];
+  const start = offset(matches[0][0]);
+  const before = Array.from(source.slice(Math.max(0, start - 22), start))
+    .slice(-10)
+    .join('');
+  const tail = Array.from(source.slice(start, start + 128))
+    .slice(0, 60)
+    .join('');
+  const stop = start + tail.length;
+  const parts = [[false, (start > before.length ? '…' : '') + before]];
+  let cursor = start;
+  for (const [index, term] of matches) {
+    const a = offset(index),
+      b = Math.min(stop, offset(index + term.length));
+    if (a >= stop) break;
+    if (a < cursor) continue;
+    if (a > cursor) parts.push([false, source.slice(cursor, a)]);
+    parts.push([true, source.slice(a, b)]);
+    cursor = b;
+  }
+  parts.push([false, source.slice(cursor, stop) + (stop < source.length ? '…' : '')]);
+  return parts;
+}
+
+function restorationTarget(d) {
+  return d.lifecycle === 'trash' && d.previousLifecycle === 'archived' ? 'archived' : 'active';
 }

@@ -113,7 +113,7 @@ function generalSettings() {
         settingRow(
           'Appearance',
           'The prototype uses a dark graphite palette.',
-          '<span class="theme-swatch">Dark</span>',
+          '<span class="pref-value">Dark</span>',
         ) +
         settingRow(
           'Motion',
@@ -261,7 +261,7 @@ function deliverySettings() {
           'folder',
           Object.fromEntries(target.folders.map((p) => [p, p])),
         ) +
-        `<form id="folder-form"><label for="new-folder">Create a folder in ${esc(target.name)}</label><div><input id="new-folder" placeholder="/Projects/Research/" required maxlength="512">${actionButton('Create and select', 'folder-submit', 'secondary', 'type="submit"')}</div><small id="folder-error" role="alert"></small></form>`,
+        `<form id="folder-form"><label for="new-folder">Create a folder in ${esc(target.name)}</label><div><input id="new-folder" aria-describedby="folder-error" placeholder="/Projects/Research/" required maxlength="512">${actionButton('Create and select', 'folder-submit', 'secondary', 'type="submit"')}</div><small id="folder-error" role="alert"></small></form>`,
     ) +
     sectionBody(
       'Simulated destinations',
@@ -300,7 +300,7 @@ function deliverySettings() {
     )
   );
 }
-function statsMarkup(w) {
+function workspaceCounts(w) {
   const counts = [
     ['Active', w.docs.filter((d) => d.lifecycle === 'active').length],
     ['Archived', w.docs.filter((d) => d.lifecycle === 'archived').length],
@@ -312,6 +312,21 @@ function statsMarkup(w) {
     ['Conversion runs', w.runs.length],
     ['Delivery attempts', w.delivery.history.length],
   ];
+  return counts;
+}
+function restoreComparison(incoming) {
+  const before = workspaceCounts(workspaceData());
+  return `<table class="restore-table"><thead><tr><th>Workspace</th><th>Current</th><th>Incoming</th></tr></thead><tbody>${workspaceCounts(
+    incoming,
+  )
+    .map(
+      ([label, val], i) =>
+        `<tr><th scope="row">${label}</th><td>${before[i][1]}</td><td>${val}</td></tr>`,
+    )
+    .join('')}</tbody></table>`;
+}
+function statsMarkup(w) {
+  const counts = workspaceCounts(w);
   return `<dl class="storage-stats">${counts.map(([k, n]) => `<div><dt>${k}</dt><dd>${n}</dd></div>`).join('')}</dl>`;
 }
 function guardContent({ conversions, uploads: count, blocked } = workGuard(workspaceData())) {
@@ -343,7 +358,7 @@ function storageSettings() {
       'Workspace backup',
       settingRow(
         'Export workspace',
-        'Download readable JSON including document content, history and snapshots. Keep sensitive data private.',
+        'Readable JSON includes sensitive content and snapshots. <a href="https://github.com/CaptainOO7/a2md/blob/main/docs/settings-application-management-design.md#data-and-portable-backups" rel="noopener noreferrer" target="_blank">Backup format and limits ↗</a>',
         managementButton('Export workspace', 'export-workspace', 'primary'),
       ) +
         settingRow(
@@ -445,7 +460,7 @@ function toolSettings() {
 }
 function aboutSettings() {
   return (
-    `<div class="about-name">${I('logo')}<div><strong>a2md</strong><p>V0.7.0 · UI prototype</p></div></div>` +
+    `<div class="about-name">${I('logo')}<div><strong>a2md</strong><p>V0.8.0 · UI prototype</p></div></div>` +
     sectionBody(
       'Document intelligence workspace',
       policyList([
@@ -508,9 +523,19 @@ function settingsRefresh(focus, message) {
   if (focus) $(focus)?.focus({ preventScroll: true });
   if (message) {
     const feedback = $('#pref-feedback');
-    feedback.textContent = storageFailed ? 'Save failed · Changes in memory only' : message;
+    const row = $(focus)?.closest('.pref-row');
+    if (row) row.firstElementChild.append(feedback);
+    feedback.textContent = storageFailed ? 'Save failed · Previous preferences retained' : message;
+    announce(feedback.textContent);
     feedback.classList.add(storageFailed ? 'bad' : 'good');
   }
+}
+function applyPreferences(next, resetSidebar = false) {
+  const previous = prefs;
+  prefs = preferences(next, delivery.destinations);
+  if (!save()) prefs = previous;
+  sidebarChoice = prefs.sidebarChoice;
+  if (resetSidebar) collapsed = sidebarChoice[widthClass()] ?? narrowNav.matches;
 }
 function updatePreference(key, value) {
   const next = { ...prefs, sidebarChoice: { ...sidebarChoice } };
@@ -530,10 +555,7 @@ function updatePreference(key, value) {
     next[key] = value === 'true';
   } else if (preferenceChoices[key]?.includes(value)) next[key] = value;
   else return;
-  prefs = preferences(next, delivery.destinations);
-  sidebarChoice = prefs.sidebarChoice;
-  if (key === 'sidebar') collapsed = sidebarChoice[widthClass()] ?? narrowNav.matches;
-  save();
+  applyPreferences(next, key === 'sidebar');
   settingsRefresh('[data-pref="' + key + '"]', 'Saved locally');
 }
 document.addEventListener('change', (e) => {
@@ -546,7 +568,10 @@ document.addEventListener('change', (e) => {
   if (el.dataset.pref) updatePreference(el.dataset.pref, el.value);
 });
 document.addEventListener('input', (e) => {
-  if (e.target.id === 'new-folder') $('#folder-error').textContent = '';
+  if (e.target.id === 'new-folder') {
+    e.target.removeAttribute('aria-invalid');
+    $('#folder-error').textContent = '';
+  }
 });
 document.addEventListener('submit', (e) => {
   if (e.target.id !== 'folder-form') return;
@@ -554,14 +579,15 @@ document.addEventListener('submit', (e) => {
   const value = normalizeFolder($('#new-folder').value),
     target = destinationBy(prefs.destinationId);
   if (!value) {
+    $('#new-folder').setAttribute('aria-invalid', 'true');
     $('#folder-error').textContent =
       'Enter a valid folder path without . or .. segments or reserved characters.';
     return;
   }
   const existing = target.folders.find((p) => folderKey(p) === folderKey(value));
   if (!existing) target.folders.push(value);
-  prefs.folder = existing || value;
-  save();
+  applyPreferences({ ...prefs, folder: existing || value });
+  if (storageFailed && !existing) target.folders.pop();
   settingsRefresh(
     '[data-pref="folder"]',
     existing ? 'Existing folder selected' : 'Folder saved locally',
@@ -593,12 +619,14 @@ function downloadBackup(b) {
   try {
     const raw = encodeBackup(workspaceData());
     const a = document.createElement('a');
-    a.download = 'a2md-workspace-backup-' + JSON.parse(raw).exportedAt.slice(0, 10) + '.json';
+    const meta = exportMetadata(raw);
+    a.download = 'a2md-workspace-backup-' + meta.at.slice(0, 10) + '.json';
     a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     const status = $('#backup-feedback') || $('#pref-feedback');
-    status.textContent = 'Export prepared · Check your downloads';
+    status.textContent =
+      'Export prepared · ' + stamp(meta.at) + ' · ' + meta.size.toLocaleString() + ' bytes';
     announce(status.textContent);
   } catch (error) {
     const status = $('#manage-error') || $('#pref-feedback');
@@ -622,15 +650,15 @@ function confirmReplacement(b, backup, filename) {
       ? '<p>Remove all local documents, collections, tags, review decisions, history, snapshots and simulated Cloud files. Preferences return to defaults.</p>' +
         statsMarkup(workspaceData()) +
         '<p>This is not secure erasure. Other browser data is unaffected.</p>'
-      : '<p>Replace all local documents, history, preferences and simulated Cloud files with <strong>' +
+      : '<p class="replace-warning">Replace all local documents, history, preferences and simulated Cloud files with <strong>' +
         esc(filename) +
-        '</strong>. Records absent from the backup will be removed. Original files may need reselection.</p>') +
+        '</strong>. Records absent from the backup will be removed. Original files are excluded. Export the current workspace first if you need a copy.</p>') +
       managementSafeguard() +
       `<label class="replace-ack"><input id="replace-ack" type="checkbox">I understand that ${clear ? 'the current workspace will be cleared' : 'the backup will replace this workspace'} and I may lose data.</label>` +
       (clear
         ? '<label class="field">Type CLEAR WORKSPACE to confirm<input id="clear-text" autocomplete="off" spellcheck="false"></label>'
         : ''),
-    `<button type="button" class="${clear ? 'erase' : 'primary'}" disabled id="commit-workspace">${text}</button>`,
+    `<button type="button" class="erase" disabled id="commit-workspace">${text}</button>`,
   );
   const button = $('#commit-workspace'),
     ack = $('#replace-ack'),
@@ -668,7 +696,7 @@ function chooseBackup(b) {
   managementDialog(
     b,
     'Restore workspace',
-    `<p>Select an a2md JSON backup. Validation runs locally before replacement. Only backup schema 1 is supported.</p><label class="field">Workspace backup<input type="file" id="restore-file" accept=".json,application/json"></label><div id="restore-preview" role="status"></div>`,
+    `<p>Select an a2md JSON backup. Validation runs locally before replacement. Only backup schema 1 is supported.</p><label class="field">Workspace backup · Maximum ${backupSizeLabel}<input type="file" id="restore-file" aria-describedby="manage-error" accept=".json,application/json"></label><div id="restore-preview" role="status"></div>`,
     '<button type="button" id="continue-restore" disabled class="primary">Review replacement</button>',
   );
   const file = $('#restore-file'),
@@ -680,21 +708,32 @@ function chooseBackup(b) {
     next.disabled = true;
     next.onclick = null;
     preview.replaceChildren();
+    file.removeAttribute('aria-invalid');
     $('#manage-error').textContent = '';
     if (!selected) return;
     const current = () => token === restoreToken && file.isConnected && file.files[0] === selected;
     try {
-      checkBackup(selected.size <= backupLimit, 'Backup exceeds 32 MiB.');
+      checkBackup(selected.size <= backupLimit, 'Backup exceeds ' + backupSizeLabel + '.');
       const raw = await selected.text();
       if (!current()) return;
-      const backup = decodeBackup(raw);
-      preview.innerHTML = `<strong class="good">Validated · ${esc(selected.name)}</strong><p>${esc(stamp(backup.exportedAt))} · V${esc(backup.applicationVersion)} · Schema ${backup.schemaVersion}</p>${statsMarkup(backup.workspace)}<p class="changed">Full replacement removes records missing from this backup. Original bytes are excluded. Reselect source files when needed.</p>`;
+      const backup = decodeBackup(raw),
+        previewEpoch = stateEpoch;
+      preview.innerHTML = `<strong class="good">Validated · ${esc(selected.name)}</strong><p>${esc(stamp(backup.exportedAt))} · V${esc(backup.applicationVersion)} · Schema ${backup.schemaVersion}</p>${restoreComparison(backup.workspace)}<p class="changed">Equal counts do not imply identical records. Full replacement removes records absent from the backup. Original files require reselection.</p>`;
       next.disabled = false;
       next.onclick = () => {
+        if (current() && previewEpoch !== stateEpoch) {
+          next.disabled = true;
+          $('#manage-error').textContent = 'Workspace changed. Select the file again.';
+          file.value = '';
+          return;
+        }
         if (current()) confirmReplacement(b, backup, selected.name);
       };
     } catch (error) {
-      if (current()) $('#manage-error').textContent = 'Validation failed. ' + error.message;
+      if (current()) {
+        file.setAttribute('aria-invalid', 'true');
+        $('#manage-error').textContent = 'Validation failed. ' + error.message;
+      }
     }
   };
   file.focus();
@@ -732,10 +771,7 @@ document.addEventListener('click', (e) => {
       );
       $('#reset-confirm').onclick = () => {
         closeDialog();
-        prefs = preferences();
-        sidebarChoice = prefs.sidebarChoice;
-        collapsed = narrowNav.matches;
-        save();
+        applyPreferences(preferences(), true);
         settingsRefresh('[data-action=reset-prefs]', 'Defaults saved locally');
       };
       break;

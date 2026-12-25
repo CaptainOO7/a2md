@@ -1,0 +1,35 @@
+# V0.8.0 UX consolidation traceability
+
+[V0.8.0 accepted](ux-consolidation-design.md#v080-release-acceptance), including Q01–Q03. The 24 changes comprise 11 P1, nine P2 and four P3 items. One existing behavior was verified and closed. Two architectural items remain deferred. The earlier release records retain their original decisions and wording.
+
+Sources by ID prefix are [R · V0.4.0](review-verification-design.md), [D · V0.5.0](cloud-synchronization-design.md), [L · V0.6.0](document-library-design.md) and [S · V0.7.0](settings-application-management-design.md). File stems below refer to `web/*.js` and adjacent styles. Unit refers to `tests/consolidation.test.cjs`. Other test names are `tests/browser.cjs` suite arguments. Numbers identify the external Chrome gallery. [Verification boundaries and the manual checklist](ux-consolidation-design.md) apply to every implemented row.
+
+| ID | Priority | Original request | Disposition and implementation | Source | Test evidence | Captures | Limits |
+|---|---|---|---|---|---|---|---|
+| R01 | P1 | Explicit finding counts | Implemented. Derive attention, open, recheck, resolved and dismissed from each document. | review, inspector | Unit, consolidation, verification | 01–03 | No counts on manual-only imports |
+| R02 | P1 | Simplify batch continuation | Implemented. Show approved progress and next unapproved revision in circular run order, keeping results and delivery separate. | review, import, inspector | Unit, consolidation | 04–06 | Excludes Trash and missing records, includes archived results |
+| R03 | P1 | Differentiate decisions | Implemented. Text, icons, individual filters and blocking feedback preserve manual decisions. | inspector, review.css | verification, consolidation | 02–03, 35–36 | No accuracy inference |
+| R04 | Deferred | Revision history and comparisons | Deferred. Future design must address retention, navigation and differences. | review unchanged policy | verification protects revision binding | — | No history browser, rollback or diff |
+| R05 | Deferred | Granular invalidation | Deferred. All addressed demo findings still require reinspection after edits. | review, editMarkdown | Unit, verification | 03 (current policy) | No edit dependency inference |
+| R06 | P1 | Tablet finding navigation | Implemented. Source, Markdown, previous, next and return preserve selected context. | inspector, app, review.css | consolidation | 43–46 | Markdown jumps require an unambiguous anchor |
+| D01 | P2 | Active upload count | Implemented. Explicit uploading, waiting, conflict and outcome counts share run data. | sync, delivery | Unit, delivery | 07 | At most one uploader |
+| D02 | P2 | Contextual status bar | Implemented. Combine live counts with storage errors, then temporary outcomes and view state. | app, import, sync, delivery | Unit, consolidation | 08–09, 32 | No throughput measurement |
+| D03 | P1 | Destination and revision context | Implemented. Compact status opens document history with each delivered path, revision and currentness. | sync, delivery | Unit, consolidation, delivery | 10–11 | Legacy sync stays unverified |
+| D04 | P1 | Preview Keep both | Implemented. Share suffix generation, revalidate target version and require a fresh choice for a changed proposal. | sync, delivery | Unit, consolidation, delivery | 12–13 | No merging |
+| D05 | Prior work | Centralize simulation controls | Verified and closed. Settings owns failure, demo and conflict entry points. Normal sample import remains available. | settings, import, delivery | settings, interaction, verification, delivery, settings.test.cjs | 16 | One-shot controls are transient |
+| D06 | P2 | Clarify attempt times and outcomes | Implemented. Label start and end, display outcome icons with text, retain attempt records. | delivery, delivery.css | delivery, consolidation | 14 | Local time presentation |
+| D07 | P2 | Distinguish duplicate recent names | Implemented. Secondary Markdown name and accessible context, with copy ordinal for matching outputs. | app, delivery | review, consolidation | 15 | Ordinals are relative to the visible recent list |
+| L01 | P1 | Clarify active scope | Implemented. Active documents tab and empty state keep lifecycle counts separate. | documents | library, consolidation | 17, 38, 42 | No scope expansion |
+| L02 | P1 | Highlight Markdown matches | Implemented. Escape bounded literal Unicode excerpts generated for rendered hits. | library, documents, library.css | Unit, consolidation, performance | 18 | Context can omit distant terms |
+| L03 | P1 | Show removable filters | Implemented. Generate chips from the same select and tag values. Removing one clears selection. | library, documents | Unit, consolidation | 19, 34 | Search remains in its own field |
+| L04 | P2 | Indicate restore destination | Implemented. Show previous state in Trash and split mixed restores by target. | library, documents | Unit, library, consolidation | 23 | Missing previous state falls back to Active |
+| L05 | P1 | Clarify selection extent | Implemented. Show rendered, matching, selected and eligible counts, including all matches beyond 60. | library, documents | Unit, library, consolidation | 20–22, 40 | Scope and filter changes clear selection |
+| L06 | P2 | Pin inspector identity | Implemented. Keep both names outside the independently scrolling detail area. | documents, library.css | library, consolidation | 24 | Long names may truncate |
+| L07 | P2 | Surface tablet organization | Implemented. Show collection, first tag and overflow count in stacked rows. | documents, library.css | library, consolidation | 42 | Further tags in inspector |
+| S01 | P1 | Compare restore counts | Implemented. Nine current and validated incoming values with replacement caveat. | settings | consolidation, backup | 25 | Counts cannot prove identity |
+| S02 | P2 | Emphasize replacement | Implemented. Destructive treatment and warning retain optional export, acknowledgment and safe Cancel. | settings, settings.css | backup, consolidation | 26, 33, 41 | Full replacement only |
+| S03 | P3 | Export time and size | Implemented. Report export timestamp and actual UTF-8 JSON byte length. | backup, settings | Unit, backup, consolidation | 27 | No OS persistence claim |
+| S04 | P2 | Disclose input limit | Implemented. Derive selector label and validation error from the 32 MiB limit. | backup, settings | backup, settings.test.cjs | 28 | Browser quota can be smaller |
+| S05 | P3 | Link backup documentation | Implemented. Keyboard-reachable repository guide beside export. | settings | backup, consolidation | 29 | Navigation requires explicit action and GitHub access |
+| S06 | P3 | Read-only Dark appearance | Implemented. Text value replaces the radio-like indicator. | settings | settings, consolidation | 30 | Dark only |
+| S07 | P3 | Localize auto-save feedback | Implemented. Move one status near the setting, retain previous preferences after failed writes. | settings, settings.css | consolidation, backup | 31–32 | Browser-local saves only |
