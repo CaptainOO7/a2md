@@ -36,7 +36,8 @@ module.exports = async ({ js, call, wait, size, shot, open, click, assert, fs })
   await capture('01-import');
   await file(['Research brief.pdf']);
   await capture('02-single');
-  await click('failure');
+  await click('tools-link');
+  await click('fixture:failure');
   await click('sample');
   await file(['Design specifications.pdf']);
   await capture('03-batch');

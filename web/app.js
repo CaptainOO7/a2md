@@ -117,29 +117,34 @@ let selectedRun = recover(runs);
 
 const compact = matchMedia('(max-width: 900px)');
 const narrowNav = matchMedia('(max-width: 1439px)');
-const sidebarChoice = restored?.prefs?.sidebarChoice || {};
+let prefs = preferences(
+  restored?.prefs || readLocal('a2md-demo-prefs'),
+  restored?.delivery?.destinations,
+);
+let sidebarChoice = prefs.sidebarChoice;
+const initial = startupView(prefs, docs, selectedRun);
 const widthClass = () => (compact.matches ? 'tablet' : narrowNav.matches ? 'laptop' : 'desktop');
-let fit = 'page',
-  wrapped = true,
+let fit = prefs.fit,
+  wrapped = prefs.wrapped,
   observer,
   restoreFocus;
-let active = docs.findIndex((d) => d.lifecycle === 'active'),
-  screen = 'workspace',
-  stage = selectedRun ? 'run' : active < 0 ? 'import' : 'review',
-  mode = 'split',
+let active = initial.index,
+  screen = initial.screen,
+  stage = initial.stage,
+  mode = prefs.layout,
   tab = 'editor',
   collapsed = sidebarChoice[widthClass()] ?? narrowNav.matches,
-  thumbs = true,
+  thumbs = prefs.thumbs,
   page = 1,
   zoom = 100,
   ratio = 50,
   toastTimer;
-let prefs = {
-  destination: 'Demo cloud workspace',
-  folder: '/Documents/Markdown/',
-  ...(restored?.prefs || readLocal('a2md-demo-prefs')),
-  sidebarChoice,
-};
+let stateEpoch = 0,
+  replacing = false;
+if (restored && (!Array.isArray(restored.docs) || !Array.isArray(restored.runs)))
+  storageFailed = true;
+const readFailure = storageFailed;
+const workspaceData = () => ({ docs, runs, prefs, delivery, library });
 const D = () => docs[active];
 const nameMD = (d) => d.output;
 const glyph = (d) =>
@@ -149,17 +154,16 @@ const glyph = (d) =>
   esc(d.type) +
   '</span>';
 function save() {
+  if (replacing || readFailure) return false;
+  stateEpoch++;
   try {
-    localStorage.setItem(
-      storageKey,
-      JSON.stringify({ docs, runs, prefs, delivery, library }, (key, val) =>
-        key === 'url' ? undefined : val,
-      ),
-    );
+    localStorage.setItem(storageKey, workspaceText(workspaceData()));
+    storageFailed = false;
   } catch {
     storageFailed = true;
   }
   $('#storage-warning').hidden = !storageFailed;
+  return !storageFailed;
 }
 function toast(msg) {
   clearTimeout(toastTimer);
@@ -231,7 +235,9 @@ function sidebar() {
           '</small></span></button>',
       )
       .join('') +
-    '</div></div><div class="sidebar-end"><button class="nav" aria-label="Settings" data-action="settings" title="Settings">' +
+    '</div></div><div class="sidebar-end"><button class="nav ' +
+    (screen === 'settings' ? 'active' : '') +
+    '" aria-label="Settings"  data-action="settings" title="Settings">' +
     I('gear') +
     '<span class="label">Settings</span></button></div></aside>'
   );
@@ -269,6 +275,7 @@ function status() {
 // Remember native editor selection and scroll across workspace navigation.
 const editorPositions = new Map();
 function render() {
+  document.body.classList.toggle('dense', prefs.density === 'compact');
   observer?.disconnect();
   const previous = document.activeElement.dataset.action;
   const old = $('#editor');
@@ -319,7 +326,7 @@ function render() {
   }
   const toggle = $('[data-action="collapse"]');
   toggle.setAttribute('aria-expanded', !collapsed);
-  if (previous && screen !== 'documents')
+  if (previous && screen !== 'documents' && screen !== 'settings')
     document
       .querySelector('[data-action="' + CSS.escape(previous) + '"]')
       ?.focus({ preventScroll: true });
@@ -861,6 +868,7 @@ function bindEditor(e) {
   return measure;
 }
 function listView() {
+  if (screen === 'settings') return settingsPage();
   if (screen === 'documents') return documentsPage();
   if (screen === 'deliveries') return deliveryPage();
   if (screen === 'cloud' || screen === 'activity') return remotePage();
@@ -945,6 +953,8 @@ document.addEventListener('click', async (e) => {
       collapsed = !collapsed;
       if (!compact.matches) {
         sidebarChoice[widthClass()] = collapsed;
+        const control = $('[data-pref="sidebar"]');
+        if (control) control.value = collapsed ? 'collapsed' : 'expanded';
         save();
       }
       $('.sidebar').classList.toggle('collapsed', collapsed);
@@ -1002,9 +1012,11 @@ document.addEventListener('click', async (e) => {
       thumbs = !thumbs;
       render();
       break;
-    case 'sync':
     case 'settings':
-      prepareDelivery(b, a === 'settings' ? [] : [D()]);
+      enterSettings();
+      break;
+    case 'sync':
+      prepareDelivery(b, [D()]);
       break;
     case 'closemodal':
       closeDialog();

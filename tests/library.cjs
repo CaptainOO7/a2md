@@ -312,8 +312,12 @@ module.exports = async ({ js, call, wait, open, click, assert, size, shot }, gal
   await press('#pick-all');
   await ok('$("#ack")&&!$("#ack").checked');
   await capture('25-bulk-delivery');
+  await escape();
+  await click('settings');
+  await click('section:tools');
+  await click('simulate-failure');
+  await ok('!!$("#armed")');
   await press('#ack');
-  await press('#fail-once');
   await click('confirmsync');
   await ok(
     'viewedDelivery.jobs.map(j=>j.status).join()==="synchronizing,queued"&&!viewedDelivery.batchId',

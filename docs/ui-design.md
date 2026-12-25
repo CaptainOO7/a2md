@@ -77,6 +77,10 @@ Fit page uses the smaller ratio of available width and height to intrinsic page 
 
 Local images use their decoded dimensions. Local PDFs open inside the browser PDF viewer, which owns page navigation and zoom. The app does not infer page counts for imports. File object URLs expire on reload, after which the saved demo uses a labeled mock preview. No extraction occurs.
 
+### Workspace settings and application management
+
+V0.7.0 is implemented and pending owner visual and interaction acceptance. V0.6.0 remains the released baseline. Settings uses a compact category rail, a scrollable form and a tablet category selector. Valid preferences save locally. Prototype Tools holds the specialized demonstrations. Storage & Backup separates routine export from validated full replacement and guarded clearing. See the [management design and test guide](settings-application-management-design.md).
+
 ### Document library
 
 The owner [accepted the V0.6.0 library](document-library-design.md#v060-release-acceptance) across desktop, laptop and tablet layouts (34/34 screenshots, 9.5/10). Documents uses compact rows with a separate selection toolbar and a contextual metadata inspector. On smaller displays the inspector overlays the table and tablet rows stack. Archive and Trash preserve the working record. Permanent deletion removes the local document while retaining historical attempts and simulated copies.

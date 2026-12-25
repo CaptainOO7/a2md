@@ -80,6 +80,7 @@ function showDelivery(r) {
   focusAction();
 }
 function deliveryChanged(run, tick) {
+  if (!tick) refreshManagement();
   const here = screen === 'deliveries' && viewedDelivery === run;
   if (tick) {
     const j = run.jobs.find((j) => j.status === 'synchronizing');
@@ -144,41 +145,47 @@ const ackBox = (msg) =>
 const cancelButton = () => actionButton('Cancel', 'closemodal', 'secondary', 'type="button"');
 const canResend = (j) => usableDoc(localBy(j.snapshot.docId));
 const canRetryDelivery = (j) => retryableSync(j) && canResend(j);
-function prepareDelivery(trigger, documents, batch = null) {
+function prepareDelivery(trigger, documents, batch = null, simulation = null) {
   if (documents.some((d) => !usableDoc(d)))
     return toast('Only available local documents can be synchronized.');
-  const settings = !documents.length;
-  if (!settings && uploads.current) {
+  if (!documents.length) return;
+  if (uploads.current) {
     showDelivery(uploads.current);
     toast('One synchronization run is active.');
     return;
   }
   const dest =
-    destinationBy(prefs.destinationId) ||
+    destinationBy(simulation?.destination || prefs.destinationId) ||
     delivery.destinations.find((d) => d.name === prefs.destination) ||
     delivery.destinations[0];
   const row = (d) =>
     `<div class="ship-source">${batch ? `<input type="checkbox" data-pick="${d.id}" aria-label="Include ${esc(d.output)}" checked>` : I('file')}<div><strong>${esc(d.output)}</strong><small data-review="${d.id}"></small></div></div>`;
   deliveryDialog(
     trigger,
-    settings ? 'Workspace settings' : batch ? 'Sync selected documents' : 'Sync to cloud',
+    batch ? 'Sync selected documents' : 'Sync to cloud',
     `
     <p>Simulated delivery · Markdown only. Files stay in this browser.</p>
     ${batch ? '<div class="ship-controls"><button class="secondary" id="pick-all">Select all</button><button class="secondary" id="approved-only">Approved only</button><span id="selection-summary"></span></div>' : ''}
-    ${settings ? '' : `<div class="pick-list">${documents.map(row).join('')}</div>`}
+    <div class="pick-list">${documents.map(row).join('')}</div>
     <label class="field">Destination<select id="destination">${destinations(dest.id)}</select></label>
     <div class="folder-pair"><label class="field">Browse folders<select id="browse-folders"></select></label>
-    <label class="field">Folder path<input id="folder" value="${esc(prefs.folder)}" placeholder="/Documents/"></label></div>
+    <label class="field">Folder path<input id="folder" value="${esc(simulation?.folder || prefs.folder)}" placeholder="/Documents/"></label></div>
     <div class="target-path" id="paths"></div>
     <div id="gate" aria-live="polite"></div><div id="ship-error" role="alert"></div>
-    ${settings ? '' : '<label class="fail-fixture"><input type="checkbox" id="fail-once"> Simulate one failure on the last selected file</label>'}
-    <div class="dialog-actions">${batch ? btn('Return to review', 'file', 'backreview') : ''}${cancelButton()}${btn(settings ? 'Save settings' : batch ? 'Sync selected' : 'Sync document', settings ? 'check' : 'upload', 'confirmsync', 'primary')}</div>`,
+    ${simulation?.failure ? '<div class="draft-note" id="armed">Failure armed · Last selected file in this delivery only. <button type="button" class="secondary" id="disarm">Disarm</button></div>' : ''}
+    <div class="dialog-actions">${batch ? btn('Return to review', 'file', 'backreview') : ''}${cancelButton()}${btn(batch ? 'Sync selected' : 'Sync document', 'upload', 'confirmsync', 'primary')}</div>`,
     !!batch,
   );
   const destination = $('#destination'),
     folder = $('#folder'),
     browse = $('#browse-folders'),
     confirm = $('[data-action="confirmsync"]');
+  let armed = !!simulation?.failure;
+  if ($('#disarm'))
+    $('#disarm').onclick = () => {
+      armed = false;
+      $('#armed').textContent = 'Failure disarmed. Normal delivery applies.';
+    };
   const picks = [...document.querySelectorAll('[data-pick]')];
   const chosen = () => documents.filter((d, i) => !batch || picks[i].checked);
   let approvedOnly = false,
@@ -202,7 +209,7 @@ function prepareDelivery(trigger, documents, batch = null) {
       ? 'Choose a destination.'
       : !dir
         ? 'Enter a folder such as /Notes/. Avoid reserved characters and dot segments.'
-        : !settings && !selected.length
+        : !selected.length
           ? 'Select at least one converted document.'
           : '';
     $('#ship-error').textContent = error;
@@ -211,7 +218,7 @@ function prepareDelivery(trigger, documents, batch = null) {
     $('#paths').innerHTML =
       !dir || !target
         ? ''
-        : `<span>${target.folders.includes(dir) ? 'Delivery path' : 'Create folder on confirmation'} · ${esc(target.name)}</span>${settings ? esc(dir) : selected.map((d) => `<div>${esc(dir + d.output)}</div>`).join('')}`;
+        : `<span>${target.folders.includes(dir) ? 'Delivery path' : 'Create folder on confirmation'} · ${esc(target.name)}</span>${selected.map((d) => `<div>${esc(dir + d.output)}</div>`).join('')}`;
   }
   function refresh() {
     documents.forEach((d, i) => {
@@ -287,27 +294,24 @@ function prepareDelivery(trigger, documents, batch = null) {
     if (!confirm.isConnected) return;
     if (
       signature !== JSON.stringify(chosen().map(reviewSignature)) ||
-      (!batch && !settings && screen === 'workspace' && D() !== documents[0])
+      (!batch && screen === 'workspace' && D() !== documents[0])
     ) {
       refresh();
       $('#ship-error').textContent = 'Review or revision changed. Check the selection again.';
       return;
     }
     validate();
-    if (confirm.disabled || (!settings && uploads.current)) return;
+    if (confirm.disabled || uploads.current) return;
     const dir = path(),
       target = destinationBy(destination.value),
       selected = chosen();
     const snapshots = selected.map((d) => captureDelivery(d, target.id, dir, !!$('#ack')?.checked));
-    const failId = $('#fail-once')?.checked ? selected.at(-1).id : null;
+    const failId = armed ? selected.at(-1).id : null;
+    armed = false;
     if (!target.folders.includes(dir)) target.folders.push(dir);
-    Object.assign(prefs, { folder: dir, destinationId: target.id, destination: target.name });
+    if (!simulation)
+      Object.assign(prefs, { folder: dir, destinationId: target.id, destination: target.name });
     closeDialog();
-    if (settings) {
-      save();
-      toast(storageFailed ? 'Settings in memory only' : 'Settings saved locally');
-      return;
-    }
     const run = uploads.start(snapshots, batch?.id, failId, !!batch?.fromLibrary);
     if (batch) showDelivery(run);
     else if (run.jobs[0].status === 'conflict') conflictDialog(trigger, run, run.jobs[0]);
@@ -529,6 +533,7 @@ document.addEventListener('click', (e) => {
       );
       break;
     case 'delivery':
+      if ($('#modal').open) closeDialog();
       showDelivery(deliveryBy(id));
       break;
     case 'stopship':

@@ -3,7 +3,7 @@ const toolsByDoc = new Map();
 function toolsFor(d) {
   if (!toolsByDoc.has(d.id))
     toolsByDoc.set(d.id, {
-      open: false,
+      open: inspectorDefault(prefs, prefs.lastInspectorOpen),
       tab: d.inspectorTab === 'findings' ? 'findings' : 'outline',
       filter: 'all',
       selected: null,
@@ -287,8 +287,15 @@ function navigateMapping(id, origin) {
   announce(f.title + ' · Source page ' + f.page);
 }
 
+function rememberInspector(open) {
+  if (prefs.inspector === 'remember') {
+    prefs.lastInspectorOpen = open;
+    save();
+  }
+}
 function closeInspector() {
   tool().open = false;
+  rememberInspector(false);
   updateInspector();
   focusAction('inspect');
 }
@@ -384,6 +391,7 @@ document.addEventListener('click', (event) => {
         break;
       }
       t.open = true;
+      rememberInspector(true);
       updateInspector();
       focusAction('tool:' + t.tab);
       break;
