@@ -3,8 +3,12 @@ const fs = require('fs'),
   assert = require('assert/strict');
 const path = require('node:path');
 const suite = process.argv[2];
+const baseURL = suite === 'hosted' && process.env.A2MD_PAGES === '1'
+  ? 'https://captainoo7.github.io/a2md/'
+  : 'http://127.0.0.1:8000/';
 if (
   ![
+    'hosted',
     'review',
     'interaction',
     'gallery',
@@ -28,7 +32,7 @@ if (
   ].includes(suite)
 )
   throw Error(
-    'Choose compatibility, review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
+    'Choose hosted, compatibility, review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
   );
 const browser = process.env.A2MD_BROWSER || 'chrome';
 assert(['chrome', 'edge'].includes(browser), 'A2MD_BROWSER must be chrome or edge');
@@ -99,7 +103,7 @@ chrome.stdio[4].setEncoding('utf8').on('data', (d) => {
     let o = JSON.parse(m);
     if (
       o.method === 'Network.requestWillBeSent' &&
-      !['http://127.0.0.1:8000/', 'data:', 'blob:'].some((prefix) =>
+      ![baseURL, 'data:', 'blob:'].some((prefix) =>
         o.params.request.url.startsWith(prefix),
       )
     )
@@ -159,7 +163,7 @@ async function shot(name) {
   console.log(name);
 }
 async function open() {
-  const { errorText } = await call('Page.navigate', { url: 'http://127.0.0.1:8000/' });
+  const { errorText } = await call('Page.navigate', { url: baseURL });
   assert(!errorText, errorText);
   for (let i = 0; i < 300; i++) {
     await wait(100);
@@ -190,7 +194,7 @@ async function click(action) {
   if (suite !== 'zoom') await size(1920, 1080);
   await open();
 
-  await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs, intercept });
+  await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs, intercept, baseURL });
 })()
   .catch((e) => {
     console.error(e);

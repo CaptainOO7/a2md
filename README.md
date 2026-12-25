@@ -2,6 +2,10 @@
 
 A desktop-first, single-page document workspace for transforming PDFs, presentations, and images into editable Markdown, then synchronizing the result to cloud storage.
 
+[Open the public V0.9.0 demo](https://captainoo7.github.io/a2md/) · [GitHub source of truth](https://github.com/CaptainOO7/a2md) · [Gitee read-only mirror](https://gitee.com/captainoo7/a2md)
+
+The unauthenticated demo is pinned to the V0.9.0 release. Use samples rather than confidential documents. Conversion, verification and cloud delivery are simulated. The hosted browser workspace is separate from localhost. See [distribution and privacy](docs/prototype-distribution.md).
+
 ## Status
 
 **[V0.9.0 Microsoft Edge Compatibility and Quality Assurance](docs/edge-compatibility-design.md#v090-release-acceptance)** (`v0.9.0-ui-prototype`) is the final release of the frontend-only UI prototype phase. The owner accepted 25/25 matched screenshot pairs at 9.7/10. All 18 frontend files are byte-identical to V0.8.0, so About continues to display the V0.8.0 implementation version.
@@ -30,9 +34,18 @@ Document conversion and cloud synchronization are simulated. No backend, API key
 
 ## Run locally
 
+Clone from **one** source. Use GitHub for development and Gitee for clone and pull access.
+
 ```sh
 git clone https://github.com/CaptainOO7/a2md.git
+# Alternatively, git clone https://gitee.com/captainoo7/a2md.git
+```
+
+For the exact hosted version in a fresh clone, select the release and serve its static files.
+
+```sh
 cd a2md
+git switch --detach v0.9.0-ui-prototype
 python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
