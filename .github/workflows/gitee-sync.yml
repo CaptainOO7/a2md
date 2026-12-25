@@ -1,0 +1,55 @@
+name: Sync main and release tags to Gitee
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+  schedule:
+    - cron: '27 3 * * *'
+
+permissions: {}
+
+concurrency:
+  group: gitee-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'CaptainOO7/a2md' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch current GitHub refs and push to Gitee
+        shell: bash
+        env:
+          GITEE_SYNC_TOKEN: ${{ secrets.GITEE_SYNC_TOKEN }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          if [[ -z "$GITEE_SYNC_TOKEN" ]]; then
+            echo "::error::Set the GITEE_SYNC_TOKEN repository secret before running this workflow."
+            exit 1
+          fi
+
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          git init --bare "$scratch/source.git"
+          cd "$scratch/source.git"
+          git fetch --no-tags https://github.com/CaptainOO7/a2md.git \
+            refs/heads/main:refs/heads/main \
+            'refs/tags/v*:refs/tags/v*'
+
+          cat > "$scratch/askpass" <<'EOF'
+          #!/bin/sh
+          printf '%s\n' "$GITEE_SYNC_TOKEN"
+          EOF
+          chmod 700 "$scratch/askpass"
+          export GIT_ASKPASS="$scratch/askpass"
+          destination=https://captainoo7@gitee.com/captainoo7/a2md.git
+
+          mapfile -t release_tags < <(git for-each-ref --format='%(refname)' 'refs/tags/v[0-9]*')
+          refspecs=(refs/heads/main:refs/heads/main)
+          for tag in "${release_tags[@]}"; do
+            refspecs+=("$tag:$tag")
+          done
+          git -c credential.helper= push "$destination" "${refspecs[@]}"
