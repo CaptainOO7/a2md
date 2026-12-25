@@ -79,7 +79,7 @@ Local images use their decoded dimensions. Local PDFs open inside the browser PD
 
 ### Document library
 
-The [V0.6.0 library](document-library-design.md) is implemented and pending owner visual and interaction acceptance. Documents uses compact rows with a separate selection toolbar and a contextual metadata inspector. On smaller displays the inspector overlays the table and tablet rows stack. Archive and Trash preserve the working record. Permanent deletion removes the local document while retaining historical attempts and simulated copies. V0.5.0 remains the released baseline.
+The owner [accepted the V0.6.0 library](document-library-design.md#v060-release-acceptance) across desktop, laptop and tablet layouts (34/34 screenshots, 9.5/10). Documents uses compact rows with a separate selection toolbar and a contextual metadata inspector. On smaller displays the inspector overlays the table and tablet rows stack. Archive and Trash preserve the working record. Permanent deletion removes the local document while retaining historical attempts and simulated copies.
 
 ### Cloud synchronization
 

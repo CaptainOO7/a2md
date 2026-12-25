@@ -4,9 +4,9 @@ A desktop-first, single-page document workspace for transforming PDFs, presentat
 
 ## Status
 
-**V0.6.0 Documents** is implemented and pending visual and interaction acceptance. Open **Documents** to search local Markdown, organize collections and tags, inspect revisions, synchronize a selection or manage Archived and Trash. [Library design and acceptance checks](docs/document-library-design.md).
+**V0.6.0 Document Library and Lifecycle Management** (`v0.6.0-ui-prototype`) is the released UI prototype baseline. The owner [accepted all 34 screenshots](docs/document-library-design.md#v060-release-acceptance) and rated the experience 9.5/10. Open **Documents** to search local Markdown, organize collections and tags, inspect revisions, synchronize a selection or manage Archived and Trash. [Library design and acceptance checks](docs/document-library-design.md).
 
-**V0.5.0 cloud synchronization and knowledge delivery** (`v0.5.0-ui-prototype`) is the released UI prototype baseline. See the [acceptance record](docs/cloud-synchronization-design.md#v050-release-acceptance).
+**V0.5.0 cloud synchronization and knowledge delivery** (`v0.5.0-ui-prototype`) introduced revision-bound simulated Markdown delivery. See the [acceptance record](docs/cloud-synchronization-design.md#v050-release-acceptance).
 
 Choose **Sync to cloud** in review or **Sync selected** in batch results. Approve a revision or explicitly acknowledge draft delivery. Use **Cloud files** to inspect the saved Markdown and **History → Synchronization** to revisit attempts. All delivery stays inside this browser. See the [delivery design and test guide](docs/cloud-synchronization-design.md).
 
