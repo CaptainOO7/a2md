@@ -1,13 +1,13 @@
 # UX consolidation and quality refinement · V0.8.0
 
-Local implementation pending owner visual and interaction acceptance. V0.7.0 remains the released baseline at `cb2a3a7d9780404f2224cb20e1edd7874f31f865`. The [27-item traceability matrix](ux-consolidation-backlog.md) records 24 implemented refinements, D05 verified and closed, and R04 and R05 deferred. No owner score has been assigned.
+[V0.8.0 release acceptance](#v080-release-acceptance) builds on the V0.7.0 baseline at `cb2a3a7d9780404f2224cb20e1edd7874f31f865`. The [27-item traceability matrix](ux-consolidation-backlog.md) records 24 implemented refinements, D05 verified and closed, and R04 and R05 deferred.
 
 ## Work packages
 
 - A, `8ff17c6`, covers the eleven P1 interactions across verification, batch continuation, destination detail, conflict previews, library discovery and selection, and restore comparison.
 - B, `7264823`, covers nine P2 and four P3 refinements to activity, history, recent names, lifecycle, organization and settings.
 - C, `f1166f8`, covers keyboard state, labels, linked validation feedback, narrow layouts, context retention and Unicode excerpts.
-- D adds browser and domain checks, benchmark fixtures, phone layout corrections, navigation semantics, status refresh precision and these records. Publication is outside this milestone.
+- D adds browser and domain checks, benchmark fixtures, phone layout corrections, navigation semantics, status refresh precision and these records. The five implementation commits are preserved in the release history.
 
 ## Interaction rules
 
@@ -23,11 +23,11 @@ The graphite surfaces, indigo actions, cyan active context and shared focus ring
 
 ## Chrome-first acceptance policy
 
-Chrome is the primary target and its full regression suite remains mandatory. Microsoft Edge is secondary. Edge smoke testing was optional and was not run. Edge-specific compatibility, Safari, Firefox and actual VoiceOver interaction remain unverified and are deferred to pre-production online launch readiness. They are outside the V0.8.0 release gate. Keyboard, semantic accessibility, responsive layout and reduced-motion checks remain required.
+Chrome is the primary target and its full regression suite remains mandatory. Microsoft Edge is secondary. Edge smoke testing was optional and was not run. Microsoft Edge compatibility is scheduled for V0.9.0. Safari, Firefox and actual VoiceOver interaction remain unverified until pre-production readiness. They are outside the V0.8.0 release gate. Keyboard, semantic accessibility, responsive layout and reduced-motion checks remain required.
 
 ### Final refinement evidence
 
-The following are implementation-side checks for owner review. The owner approved the browser policy. Publication still requires explicit authorization.
+The owner accepted all three refinements and authorized release. The following table records the implementation-side Chrome checks.
 
 | Check | Finding and adjustment | Evidence from Chrome |
 |---|---|---|
@@ -37,7 +37,7 @@ The following are implementation-side checks for owner review. The owner approve
 
 Run `node tests/browser.cjs acceptance-gallery` against the existing preview. The suite seeds a disposable profile and never confirms clearing. During development, the initial compact resize check exposed a second loss of visibility after the height changed. The focused control now scrolls into view. One initial test incorrectly expected a disabled button to receive pointer hits. The corrected check verifies the disabled geometry and checks hit testing with the action enabled.
 
-Final Chrome-first rerun on macOS 27.2 with Chrome 159.0.8154.113 passed 69 of 69 deterministic tests and all 12 original browser suites listed below. The seven additional suite names were `consolidation`, `consolidation-gallery`, `accessibility`, `responsive`, `performance`, `zoom` and `acceptance-gallery`. All passed, including native zoom at 125%, 150% and 200%. The startup checks passed with zero, one and two dropped requests. The backup run downloaded 49,741 bytes and verified equality after replacement. The two regression groups used independent disposable profiles. Review, verification and review-gallery ran again after the resize adjustment. No unexpected external requests were observed in monitored scenarios. No new browser, provider, storage mechanism or dependency was added.
+Final Chrome-first rerun on macOS 27.2 with Chrome 159.0.8154.113 passed 69 of 69 deterministic tests and all 12 original browser suites listed below. The seven additional suite names were `consolidation`, `consolidation-gallery`, `accessibility`, `responsive`, `performance`, `zoom` and `acceptance-gallery`. All passed, including native zoom at 125%, 150% and 200%. The startup checks passed with zero, one and two dropped requests. The backup run downloaded 49,741 bytes and verified equality after replacement. During implementation the two regression groups used independent disposable profiles. The release verification below ran serially. Review, verification and review-gallery ran again after the resize adjustment. No unexpected external requests were observed in monitored scenarios. No new browser, provider, storage mechanism or dependency was added.
 
 The final evidence package preserves all 55 original PNGs byte for byte and adds six reviewed captures. The original 39-inspector and tablet return shots predate these changes. Refer to the Q-series for the revised states. The earlier Safari and Firefox slots remain deferred. No replacement browser images were substituted.
 
@@ -47,14 +47,14 @@ Environment recorded on macOS 27.2 (26B123). Google Chrome 159.0.8154.113 ran he
 
 | Workflow | Chrome | Safari 27.2 (22625.2.8.11.9) | Firefox | Edge |
 |---|---|---|---|---|
-| Startup, workspace navigation and persistence | Passed | Deferred | Deferred | Optional, untested |
-| Import, sequential conversion, cancellation and retry | Passed with samples and synthetic inputs | Deferred | Deferred | Optional, untested |
-| Editor geometry, CJK, wrap, preview, fit and layouts | Passed | Deferred | Deferred | Optional, untested |
-| Findings, manual decisions, approval and invalidation | Passed | Deferred | Deferred | Optional, untested |
-| Draft gate, destinations, conflict paths, retry and history | Passed | Deferred | Deferred | Optional, untested |
-| Search, chips, progressive selection, lifecycle and inspection | Passed | Deferred | Deferred | Optional, untested |
-| Preferences, download, replacement, rejected write and clearing | Passed | Deferred | Deferred | Optional, untested |
-| Keyboard, dialogs, focus and adaptive layouts | Representative checks passed | Deferred | Deferred | Optional, untested |
+| Startup, workspace navigation and persistence | Passed | Deferred | Deferred | V0.9.0, untested |
+| Import, sequential conversion, cancellation and retry | Passed with samples and synthetic inputs | Deferred | Deferred | V0.9.0, untested |
+| Editor geometry, CJK, wrap, preview, fit and layouts | Passed | Deferred | Deferred | V0.9.0, untested |
+| Findings, manual decisions, approval and invalidation | Passed | Deferred | Deferred | V0.9.0, untested |
+| Draft gate, destinations, conflict paths, retry and history | Passed | Deferred | Deferred | V0.9.0, untested |
+| Search, chips, progressive selection, lifecycle and inspection | Passed | Deferred | Deferred | V0.9.0, untested |
+| Preferences, download, replacement, rejected write and clearing | Passed | Deferred | Deferred | V0.9.0, untested |
+| Keyboard, dialogs, focus and adaptive layouts | Representative checks passed | Deferred | Deferred | V0.9.0, untested |
 
 Safari WebDriver refused a session because remote automation was disabled. Firefox was not installed. No surrogate browser was counted. No system settings, installed browser profiles, dependencies or preview configuration changed. Chrome used actual browser downloads, CDP file input selection, synthetic files and drag events, scripted clicks, CDP key and pointer events, plus touch emulation. Clipboard payload tests used a substitute. Native picker operation, real touch hardware, system clipboard integration and native PDF viewer controls were outside this evidence. CDP Network monitoring on delivery, library, settings, backup and new workflow tests observed no unexpected page requests. This check covers attached page targets and excludes browser infrastructure traffic.
 
@@ -75,9 +75,9 @@ The Chrome accessibility tree exposed the restore dialog name and description an
 
 The original external gallery contains 46 primary Chrome PNGs and nine additional phone and zoom checks with an HTML gallery, Markdown inspection log and hashes. PNG dimensions, CRCs, decoded nonblank pixels and archive contents were checked. Safari 47–49 and Firefox 50–52 remain absent. No scores or cross-browser passes are inferred.
 
-### Pre-production manual checks
+### Outstanding compatibility checks
 
-Use disposable browser workspaces. For actual Edge, Safari and Firefox record OS, version, viewport, pass or failure and observed differences per table row. Use 1280×800 where possible. Capture review, a highlighted Markdown search and validated restore counts in each browser. Test real file selection, drag-and-drop, object URLs, native PDF behavior, Unicode wrapping, downloads and local restore. Compare the exported and restored records and verify empty reload only in the disposable profile.
+Use disposable browser workspaces for Edge in V0.9.0 and for Safari and Firefox at pre-production readiness. For each actual browser record OS, version, viewport, pass or failure and observed differences per table row. Use 1280×800 where possible. Capture review, a highlighted Markdown search and validated restore counts in each browser. Test real file selection, drag-and-drop, object URLs, native PDF behavior, Unicode wrapping, downloads and local restore. Compare the exported and restored records and verify empty reload only in the disposable profile.
 
 VoiceOver 10 was unavailable for observed speech testing. For each step record spoken names, roles, current and disabled state, focus movement, errors and announcements. Check Escape and focus return before accepting any modal.
 
@@ -110,3 +110,29 @@ Markdown search added 1.5 ms at the median. A second V0.8 run observed 12.2 ms. 
 ## Preserved limits
 
 The single browser-local key remains `a2md-workspace-v3`. Portable `a2md-workspace-backup` schema 1 remains unchanged, with application metadata 0.8.0. Readable JSON may contain sensitive text and retained historical snapshots. Original bytes are neither persisted nor backed up. Reselection uses advisory metadata. Replacement requires a supported schema and sufficient browser capacity. Export, restore and clear wait for unfinished work to settle. There is no merging, automatic remote backup, cross-tab transaction, guaranteed crash durability, secure erasure or production storage. Conversion, verification and one-way Markdown delivery remain simulated. R04 revision history and comparisons and R05 granular reinspection remain architectural deferrals.
+
+## V0.8.0 release acceptance
+
+### Owner decision
+
+The owner authorized `v0.8.0-ui-prototype` after independent inspection of **61/61** screenshots and rated the experience **9.7/10**. No blocking visual defects were identified. The accepted implementation is `76367298aecd34a64341bbefffcb170f0ca4b45f`. All 55 original screenshots were preserved byte for byte and all six supplementary captures were accepted. Q01 laptop action visibility and keyboard access, Q02 previous dismissal wording and Q03 vertical reachability at 320 CSS pixels were accepted.
+
+The [traceability matrix](ux-consolidation-backlog.md) covers 11 P1, nine P2 and four P3 refinements. D05 was verified and closed. R04 comprehensive revision history and R05 granular reinspection invalidation remain deferred. Browser-local storage, the existing backup schema and simulated conversion, verification and Markdown delivery remain unchanged.
+
+### Release verification
+
+The release run used disposable headless Chrome 159.0.8154.113 profiles on macOS 27.2. All 69 deterministic tests and all 19 browser suites passed serial release verification. The twelve original suites and seven additional suites are listed above. Native zoom passed at 125%, 150% and 200%. The separate startup check covered normal dependency order, one dropped request and persistent failure. JavaScript syntax and Git whitespace checks passed. The only application change after acceptance removed the pending-approval suffix from About. Its release assertion checks the exact version label.
+
+The accepted `a2md-v0.8.0-acceptance.zip` has SHA-256 `9a8ebba787a81cff6fa88c986eb98dab60f00ba164b4b6728f78095c5f912fb0`. All 63 manifest entries matched. The separately indexed release gallery retains the same 61 PNGs. Both archives remain outside Git.
+
+### Representative screenshots
+
+- [Laptop finding actions and keyboard focus](v0.8.0/Q01-laptop-keyboard.png)
+- [Keep both path preview](v0.8.0/12-keep.png)
+- [Highlighted local Markdown search](v0.8.0/18-excerpt.png)
+- [Restore count comparison](v0.8.0/25-comparison.png)
+- [Tablet finding context](v0.8.0/44-context.png)
+
+### Next approved milestone
+
+**V0.9.0 — Microsoft Edge Compatibility and Quality Assurance** will use the actual Microsoft Edge installation on the owner's MacBook Air to check the accepted V0.8.0 prototype. Preserve the visual design system and existing workflows. No new feature development or redesign is planned. Edge is untested in this release. Safari, Firefox and actual VoiceOver interaction checks remain deferred to pre-production readiness.

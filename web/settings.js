@@ -460,7 +460,7 @@ function toolSettings() {
 }
 function aboutSettings() {
   return (
-    `<div class="about-name">${I('logo')}<div><strong>a2md</strong><p>V0.8.0 · UI prototype · Pending owner acceptance</p></div></div>` +
+    `<div class="about-name">${I('logo')}<div><strong>a2md</strong><p>V0.8.0 · UI prototype</p></div></div>` +
     sectionBody(
       'Document intelligence workspace',
       policyList([

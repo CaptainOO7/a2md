@@ -79,7 +79,7 @@ Local images use their decoded dimensions. Local PDFs open inside the browser PD
 
 ### UX consolidation and quality refinement
 
-[V0.8.0 implementation and verification](ux-consolidation-design.md) is pending acceptance. The [backlog matrix](ux-consolidation-backlog.md) links earlier decisions to current evidence. Review counts and continuation, copy-specific delivery detail, highlighted search, selection scope and restore comparisons reuse the existing workspace and policy models. Adaptive controls include tablet finding return, clearer organization, labeled states, keyboard focus and nearby save feedback. The [Chrome-first acceptance policy and Q01–Q03 checks](ux-consolidation-design.md#chrome-first-acceptance-policy) retain the accessibility and responsive requirements. V0.7.0 remains the official release.
+The owner [accepted V0.8.0](ux-consolidation-design.md#v080-release-acceptance) with 61/61 screenshots and a 9.7/10 assessment. The [backlog matrix](ux-consolidation-backlog.md) links earlier decisions to current evidence. Review counts and continuation, copy-specific delivery detail, highlighted search, selection scope and restore comparisons reuse the existing workspace and policy models. Adaptive controls include tablet finding return, clearer organization, labeled states, keyboard focus and nearby save feedback. The [Chrome-first acceptance policy and Q01–Q03 checks](ux-consolidation-design.md#chrome-first-acceptance-policy) retain the accessibility and responsive requirements. V0.8.0 is the released UI prototype baseline. V0.9.0 is reserved for Microsoft Edge compatibility and quality assurance.
 
 ### Workspace settings and application management
 

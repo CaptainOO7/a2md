@@ -1,6 +1,6 @@
 # V0.8.0 UX consolidation traceability
 
-Implementation pending owner acceptance. The 24 changes comprise 11 P1, nine P2 and four P3 items. One existing behavior was verified and closed. Two architectural items remain deferred. The earlier release records retain their original decisions and wording.
+[V0.8.0 accepted](ux-consolidation-design.md#v080-release-acceptance), including Q01–Q03. The 24 changes comprise 11 P1, nine P2 and four P3 items. One existing behavior was verified and closed. Two architectural items remain deferred. The earlier release records retain their original decisions and wording.
 
 Sources by ID prefix are [R · V0.4.0](review-verification-design.md), [D · V0.5.0](cloud-synchronization-design.md), [L · V0.6.0](document-library-design.md) and [S · V0.7.0](settings-application-management-design.md). File stems below refer to `web/*.js` and adjacent styles. Unit refers to `tests/consolidation.test.cjs`. Other test names are `tests/browser.cjs` suite arguments. Numbers identify the external Chrome gallery. [Verification boundaries and the manual checklist](ux-consolidation-design.md) apply to every implemented row.
 

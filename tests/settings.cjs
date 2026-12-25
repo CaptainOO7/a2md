@@ -204,7 +204,7 @@ module.exports = async (
     await click('skip');
     await section('about');
     await ok(
-      '$(".about-name").textContent.includes("V0.8.0 · UI prototype") && $(".about-name").textContent.includes("Pending")',
+      '$(".about-name p").textContent==="V0.8.0 · UI prototype"',
     );
     await capture('41-about');
     await section('storage');
