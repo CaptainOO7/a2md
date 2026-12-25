@@ -108,9 +108,12 @@ module.exports = async ({ js, call, wait, open, size, click, assert }) => {
     'PASS migration, manual review, confirmation, revision, outline and editor retention',
   );
   await click('new');
-  await click('demo');
-  await click('failure');
-  await click('demo');
+  await click('tools-link');
+  await click('fixture:demo');
+  await click('tools-link');
+  await click('fixture:failure');
+  await click('tools-link');
+  await click('fixture:demo');
   await click('convert');
   await click('nav:history');
   await click('open:existing');

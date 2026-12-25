@@ -95,6 +95,7 @@ function queueDelivery(j, acknowledged) {
 }
 function finishDelivery(store, r, j, outcome) {
   const s = j.snapshot;
+  delete j.failOnce;
   j.status = outcome;
   store.history.unshift(
     Object.freeze({

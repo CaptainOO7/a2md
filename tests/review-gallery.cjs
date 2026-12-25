@@ -32,8 +32,10 @@ module.exports = async ({ js, call, wait, open, shot, size, click, assert, fs })
   );
   const image = await call('Page.captureScreenshot', { format: 'png', clip });
   await click('new');
-  await click('demo');
-  await click('failure');
+  await click('tools-link');
+  await click('fixture:demo');
+  await click('tools-link');
+  await click('fixture:failure');
   await click('sample');
   const dir = fs.mkdtempSync(process.cwd() + '/files-'),
     file = dir + '/Research brief.png';

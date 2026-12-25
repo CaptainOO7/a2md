@@ -183,9 +183,11 @@ module.exports = async ({ js, call, wait, open, click, assert, size, shot }, gal
   );
   await click('new');
   await click('sample');
-  await click('demo');
+  await click('tools-link');
+  await click('fixture:demo');
   await click('sample');
-  await click('failure');
+  await click('tools-link');
+  await click('fixture:failure');
   await click('convert');
   await click('open:' + owner);
   await click('sync');
@@ -215,10 +217,12 @@ module.exports = async ({ js, call, wait, open, click, assert, size, shot }, gal
   await ok('uploads.current.jobs.length===1&&uploads.current.jobs[0].snapshot.approved');
   await done();
   await press('.ship-actions [data-action^="visit:"]');
-  await prepare();
+  await click('settings');
+  await click('section:tools');
+  await click('simulate-failure');
   await press('#pick-all');
   await input('#folder', '/Projects/Release notes/');
-  await press('#fail-once');
+  await ok('!!$("#armed")');
   await ok('$("#gate").textContent.includes("3 unresolved")');
   await press('#ack');
   await capture('09-batch');

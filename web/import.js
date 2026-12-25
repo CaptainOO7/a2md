@@ -179,7 +179,7 @@ function createResult(run, item) {
 const reviewViews = new Map();
 function rememberView() {
   if (!$('.workspace')) return;
-  reviewViews.set(D().id, { mode, tab, ratio, page, zoom, fit, thumbs });
+  reviewViews.set(D().id, { mode, tab, ratio, page, zoom, fit, thumbs, wrapped });
 }
 function openReview(doc) {
   if (!usableDoc(doc)) {
@@ -192,15 +192,12 @@ function openReview(doc) {
   if (compact.matches) collapsed = true;
   screen = 'workspace';
   stage = 'review';
-  ({ mode, tab, ratio, page, zoom, fit, thumbs } = reviewViews.get(doc.id) || {
-    mode: 'split',
-    tab: 'editor',
-    ratio: 50,
-    page: 1,
-    zoom: 100,
-    fit: 'page',
-    thumbs: true,
-  });
+  ({ mode, tab, ratio, page, zoom, fit, thumbs, wrapped } =
+    reviewViews.get(doc.id) || initialView(prefs));
+  if (prefs.lastDocId !== doc.id) {
+    prefs.lastDocId = doc.id;
+    save();
+  }
   render();
   focusAction();
 }
@@ -269,6 +266,7 @@ function historyRuns() {
   );
 }
 function sessionChanged(run, tick) {
+  if (!tick) refreshManagement();
   const item = run.items.find((d) => d.status === 'processing');
   if (tick) {
     if (lookingAt(run)) paintProgress(item);
@@ -483,8 +481,7 @@ function importView() {
     errors +
     '<div class="flow-actions"><div class="examples">' +
     btn('Try a sample', 'file', 'sample') +
-    btn('Verification demo', 'search', 'demo', 'text-btn') +
-    btn('Failure demo', 'info', 'failure', 'text-btn') +
+    btn('Prototype tools', 'gear', 'tools-link', 'text-btn') +
     '</div>' +
     (n
       ? checking
@@ -648,12 +645,8 @@ document.addEventListener('click', (event) => {
       $('#file').multiple = true;
       $('#file').click();
       break;
-    case 'demo':
-      sample(false, true);
-      break;
     case 'sample':
-    case 'failure':
-      sample(action === 'failure');
+      sample(false);
       break;
     case 'remove': {
       if (index < 0) return;
@@ -742,6 +735,6 @@ for (const type of ['dragover', 'drop', 'dragleave'])
     $('#intake').classList.toggle('drag', type === 'dragover');
     if (type === 'drop') addFiles(event.dataTransfer.files);
   });
-if (selectedRun || restored) save();
+initializeStorage();
 $('#storage-warning').hidden = !storageFailed;
 render();

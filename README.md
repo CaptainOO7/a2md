@@ -4,7 +4,9 @@ A desktop-first, single-page document workspace for transforming PDFs, presentat
 
 ## Status
 
-**V0.6.0 Document Library and Lifecycle Management** (`v0.6.0-ui-prototype`) is the released UI prototype baseline. The owner [accepted all 34 screenshots](docs/document-library-design.md#v060-release-acceptance) and rated the experience 9.5/10. Open **Documents** to search local Markdown, organize collections and tags, inspect revisions, synchronize a selection or manage Archived and Trash. [Library design and acceptance checks](docs/document-library-design.md).
+**V0.7.0 Workspace Settings and Application Management** (`v0.7.0-ui-prototype`) is the released UI prototype baseline. The owner [reviewed 36 screenshots and rated the design 9.5/10](docs/settings-application-management-design.md#v070-release-acceptance). The three management actions now disable while work is unfinished and recover automatically. Open **Settings** for browser-local preferences, mock destination defaults and Prototype Tools. **Storage & Backup** exports readable JSON containing Markdown and historical delivery snapshots. Restore replaces the entire workspace. Original source files are excluded. Finish or cancel unfinished operations first. See the [settings and backup guide](docs/settings-application-management-design.md).
+
+**V0.6.0 Document Library and Lifecycle Management** (`v0.6.0-ui-prototype`) introduced the document library. The owner [accepted all 34 screenshots](docs/document-library-design.md#v060-release-acceptance) and rated the experience 9.5/10. Open **Documents** to search local Markdown, organize collections and tags, inspect revisions, synchronize a selection or manage Archived and Trash. [Library design and acceptance checks](docs/document-library-design.md).
 
 **V0.5.0 cloud synchronization and knowledge delivery** (`v0.5.0-ui-prototype`) introduced revision-bound simulated Markdown delivery. See the [acceptance record](docs/cloud-synchronization-design.md#v050-release-acceptance).
 
@@ -12,11 +14,11 @@ Choose **Sync to cloud** in review or **Sync selected** in batch results. Approv
 
 **V0.4.0 UI prototype** (`v0.4.0-ui-prototype`) introduced individual review and revision-bound approval. See the [acceptance record and test guide](docs/review-verification-design.md#v040-release-acceptance).
 
-Choose **New document → Verification demo → Convert to Markdown**. Open **Verify** to navigate the editable outline or inspect three predefined findings. Select **Missing Recall row** to compare the original table and the Markdown. Correct a discrepancy before confirming resolution, or dismiss it with a reason. Review and approval are individual decisions and never trigger synchronization. Other imports support manual review only.
+Choose **Settings → Prototype Tools → Add verification demo → Convert to Markdown**. Open **Verify** to navigate the editable outline or inspect three predefined findings. Select **Missing Recall row** to compare the original table and the Markdown. Correct a discrepancy before confirming resolution, or dismiss it with a reason. Review and approval are individual decisions and never trigger synchronization. Other imports support manual review only.
 
 **V0.3.0 UI prototype** (`v0.3.0-ui-prototype`) is the approved baseline for single-document and batch conversion. See the [acceptance record](docs/import-conversion-design.md#v030-release-acceptance).
 
-Choose **New document** to prepare one or more files. Add **Failure demo** alongside **Try a sample** to test partial success and retry. See [Import and conversion](docs/import-conversion-design.md) for recovery rules and reproducible tests.
+Choose **New document** to prepare one or more files. Use **Settings → Prototype Tools → Add failure demo** alongside **Try a sample** to test partial success and retry. See [Import and conversion](docs/import-conversion-design.md) for recovery rules and reproducible tests.
 
 Document conversion and cloud synchronization are simulated. No backend, API keys, actual extraction, or cloud uploads are implemented.
 

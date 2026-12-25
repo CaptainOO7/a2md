@@ -14,10 +14,13 @@ if (
     'delivery-gallery',
     'library',
     'library-gallery',
+    'settings',
+    'settings-gallery',
+    'backup',
   ].includes(suite)
 )
   throw Error(
-    'Choose review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library or library-gallery',
+    'Choose review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery or backup',
   );
 const rootDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'a2md-test-'));
 process.chdir(rootDir);
@@ -121,7 +124,13 @@ async function click(action) {
   let { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   sid = (await call('Target.attachToTarget', { targetId, flatten: true })).sessionId;
   await call('Runtime.enable');
-  if (suite.startsWith('delivery') || suite.startsWith('library')) await call('Network.enable');
+  if (
+    suite.startsWith('delivery') ||
+    suite.startsWith('library') ||
+    suite.startsWith('settings') ||
+    suite === 'backup'
+  )
+    await call('Network.enable');
   await size(1920, 1080);
   await open();
 

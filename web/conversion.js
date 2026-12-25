@@ -99,6 +99,7 @@ class ConversionQueue {
     for (const item of run.items) {
       if (!pending(item) || (id && item.id !== id)) continue;
       if (item.status === 'processing') this.stop();
+      delete item.demoFailure;
       item.status = 'canceled';
       item.error = 'Canceled before completion.';
     }
