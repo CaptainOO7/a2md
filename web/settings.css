@@ -272,6 +272,9 @@
   gap: 2px 14px;
   padding: 8px 14px;
 }
+.manage-dialog .storage-stats dd {
+  white-space: nowrap;
+}
 .manage-dialog input[type='file'] {
   width: 100%;
   height: auto;

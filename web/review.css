@@ -123,6 +123,7 @@
   font-weight: 550;
 }
 .tool-scroll {
+  scroll-padding-block: 5px;
   min-height: 0;
   flex: 1;
   overflow: auto;

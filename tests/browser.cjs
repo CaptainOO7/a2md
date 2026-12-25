@@ -20,13 +20,14 @@ if (
     'zoom',
     'consolidation',
     'consolidation-gallery',
+    'acceptance-gallery',
     'responsive',
     'accessibility',
     'backup',
   ].includes(suite)
 )
   throw Error(
-    'Choose review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation or consolidation-gallery',
+    'Choose review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
   );
 const rootDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'a2md-test-'));
 process.chdir(rootDir);
@@ -149,6 +150,7 @@ async function click(action) {
       'zoom',
       'consolidation',
       'consolidation-gallery',
+      'acceptance-gallery',
       'responsive',
       'accessibility',
     ].includes(suite) ||

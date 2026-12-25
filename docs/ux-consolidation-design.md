@@ -21,20 +21,40 @@ The graphite surfaces, indigo actions, cyan active context and shared focus ring
 
 **Settings.** Restore compares nine current and validated incoming counts. Equal counts cannot establish identity. Acknowledgment, epoch validation, shared unfinished-job guards, safe single-key replacement and exact typed clearing remain. Export feedback derives the timestamp and UTF-8 byte count from the prepared JSON without adding durable fields. The documentation link opens GitHub only on explicit navigation. The file selector shares the 32 MiB validator limit. Dark is read-only. Auto-save feedback moves to the affected row and restores previous preferences on rejected writes. The existing Prototype Tools reuse the original conversion, verification and delivery mechanisms. Ordinary sample loading remains in Import.
 
+## Chrome-first acceptance policy
+
+Chrome is the primary target and its full regression suite remains mandatory. Microsoft Edge is secondary. Edge smoke testing was optional and was not run. Edge-specific compatibility, Safari, Firefox and actual VoiceOver interaction remain unverified and are deferred to pre-production online launch readiness. They are outside the V0.8.0 release gate. Keyboard, semantic accessibility, responsive layout and reduced-motion checks remain required.
+
+### Final refinement evidence
+
+The following are implementation-side checks for owner review. The owner approved the browser policy. Publication still requires explicit authorization.
+
+| Check | Finding and adjustment | Evidence from Chrome |
+|---|---|---|
+| Q01 · Laptop controls | Reopening the table finding at 1280×800 left about 16 CSS pixels of the action row below the scroll boundary. After a decision, reveal the selected row, or its heading if the row exceeds the viewport. Leave a focus inset and keep a focused action visible during resizing. | Q01-laptop-keyboard and Q01-compact-keyboard. At 1280×800 and after resizing to 1024×768 all three actions fit above the approval footer. Tab, Shift+Tab, Enter, Escape and focus restoration were checked. |
+| Q02 · Dismissal history | A saved reason previously looked like a current decision after reopening. Only a dismissed finding displays “Dismissal reason”. Open, resolved and reinspection states use “Previous dismissal reason” when a note exists. No record or decision rules changed. | Q02-current-dismissal and Q02-reopened. Checked reopening, resolution, editing, reinspection and a fresh dismissal with a replacement note. |
+| Q03 · Narrow clear dialog | The existing dialog scrolls vertically at 320×640. The only layout correction keeps two-digit counts together. | Q03-clear-top and Q03-clear-bottom. Reverse tabbing from Cancel reveals Close, heading and consequences. Forward tabbing reaches export, acknowledgment, text input and Cancel. The phrase alone leaves the button disabled. With both guards satisfied the final action receives focus. Escape preserves the stored workspace and returns focus. |
+
+Run `node tests/browser.cjs acceptance-gallery` against the existing preview. The suite seeds a disposable profile and never confirms clearing. During development, the initial compact resize check exposed a second loss of visibility after the height changed. The focused control now scrolls into view. One initial test incorrectly expected a disabled button to receive pointer hits. The corrected check verifies the disabled geometry and checks hit testing with the action enabled.
+
+Final Chrome-first rerun on macOS 27.2 with Chrome 159.0.8154.113 passed 69 of 69 deterministic tests and all 12 original browser suites listed below. The seven additional suite names were `consolidation`, `consolidation-gallery`, `accessibility`, `responsive`, `performance`, `zoom` and `acceptance-gallery`. All passed, including native zoom at 125%, 150% and 200%. The startup checks passed with zero, one and two dropped requests. The backup run downloaded 49,741 bytes and verified equality after replacement. The two regression groups used independent disposable profiles. Review, verification and review-gallery ran again after the resize adjustment. No unexpected external requests were observed in monitored scenarios. No new browser, provider, storage mechanism or dependency was added.
+
+The final evidence package preserves all 55 original PNGs byte for byte and adds six reviewed captures. The original 39-inspector and tablet return shots predate these changes. Refer to the Q-series for the revised states. The earlier Safari and Firefox slots remain deferred. No replacement browser images were substituted.
+
 ## Compatibility and verification
 
-Environment recorded on macOS 27.2 (26B123). Google Chrome 159.0.8154.113 ran headlessly through the existing Node CDP pipe with a new disposable user-data directory per run. The owner will arrange Safari, Firefox and VoiceOver testing separately before acceptance.
+Environment recorded on macOS 27.2 (26B123). Google Chrome 159.0.8154.113 ran headlessly through the existing Node CDP pipe with a new disposable user-data directory per run. The Chrome-first policy above supersedes the earlier cross-browser acceptance condition.
 
-| Workflow | Chrome | Safari 27.2 (22625.2.8.11.9) | Firefox |
-|---|---|---|---|
-| Startup, workspace navigation and persistence | Passed | Pending | Pending |
-| Import, sequential conversion, cancellation and retry | Passed with samples and synthetic inputs | Pending | Pending |
-| Editor geometry, CJK, wrap, preview, fit and layouts | Passed | Pending | Pending |
-| Findings, manual decisions, approval and invalidation | Passed | Pending | Pending |
-| Draft gate, destinations, conflict paths, retry and history | Passed | Pending | Pending |
-| Search, chips, progressive selection, lifecycle and inspection | Passed | Pending | Pending |
-| Preferences, download, replacement, rejected write and clearing | Passed | Pending | Pending |
-| Keyboard, dialogs, focus and adaptive layouts | Representative checks passed | Pending | Pending |
+| Workflow | Chrome | Safari 27.2 (22625.2.8.11.9) | Firefox | Edge |
+|---|---|---|---|---|
+| Startup, workspace navigation and persistence | Passed | Deferred | Deferred | Optional, untested |
+| Import, sequential conversion, cancellation and retry | Passed with samples and synthetic inputs | Deferred | Deferred | Optional, untested |
+| Editor geometry, CJK, wrap, preview, fit and layouts | Passed | Deferred | Deferred | Optional, untested |
+| Findings, manual decisions, approval and invalidation | Passed | Deferred | Deferred | Optional, untested |
+| Draft gate, destinations, conflict paths, retry and history | Passed | Deferred | Deferred | Optional, untested |
+| Search, chips, progressive selection, lifecycle and inspection | Passed | Deferred | Deferred | Optional, untested |
+| Preferences, download, replacement, rejected write and clearing | Passed | Deferred | Deferred | Optional, untested |
+| Keyboard, dialogs, focus and adaptive layouts | Representative checks passed | Deferred | Deferred | Optional, untested |
 
 Safari WebDriver refused a session because remote automation was disabled. Firefox was not installed. No surrogate browser was counted. No system settings, installed browser profiles, dependencies or preview configuration changed. Chrome used actual browser downloads, CDP file input selection, synthetic files and drag events, scripted clicks, CDP key and pointer events, plus touch emulation. Clipboard payload tests used a substitute. Native picker operation, real touch hardware, system clipboard integration and native PDF viewer controls were outside this evidence. CDP Network monitoring on delivery, library, settings, backup and new workflow tests observed no unexpected page requests. This check covers attached page targets and excludes browser infrastructure traffic.
 
@@ -53,11 +73,11 @@ Primary captures 01–46 are Chrome at DPR 1. Desktop 1920×1080 and 1440×900, 
 
 The Chrome accessibility tree exposed the restore dialog name and description and disabled confirmation. Keyboard checks exercised entry, expanded details, mixed selection, tabs, focus restoration, native disabled actions, file errors and Escape. Status and alert regions were inspected without measuring speech. Reduced motion was emulated. Against the panel, token contrast samples were 15.98 for primary text, 10.44 for secondary, 6.35 for muted, 8.03 for accent, 11.35 for warning, 10.18 for green and 9.82 for cyan, all relative to 1. These spot checks do not establish accessibility conformance.
 
-The external gallery contains 46 primary Chrome PNGs and nine additional phone and zoom checks with an HTML gallery, Markdown inspection log and hashes. PNG dimensions, CRCs, decoded nonblank pixels and archive contents were checked. Safari 47–49 and Firefox 50–52 remain absent. No scores or cross-browser passes are inferred.
+The original external gallery contains 46 primary Chrome PNGs and nine additional phone and zoom checks with an HTML gallery, Markdown inspection log and hashes. PNG dimensions, CRCs, decoded nonblank pixels and archive contents were checked. Safari 47–49 and Firefox 50–52 remain absent. No scores or cross-browser passes are inferred.
 
-### Remaining manual checks
+### Pre-production manual checks
 
-Use disposable browser workspaces. For actual Safari and Firefox record OS, version, viewport, pass or failure and observed differences per table row. Use 1280×800 where possible. Capture review, a highlighted Markdown search and validated restore counts in each browser. Test real file selection, drag-and-drop, object URLs, native PDF behavior, Unicode wrapping, downloads and local restore. Compare the exported and restored records and verify empty reload only in the disposable profile.
+Use disposable browser workspaces. For actual Edge, Safari and Firefox record OS, version, viewport, pass or failure and observed differences per table row. Use 1280×800 where possible. Capture review, a highlighted Markdown search and validated restore counts in each browser. Test real file selection, drag-and-drop, object URLs, native PDF behavior, Unicode wrapping, downloads and local restore. Compare the exported and restored records and verify empty reload only in the disposable profile.
 
 VoiceOver 10 was unavailable for observed speech testing. For each step record spoken names, roles, current and disabled state, focus movement, errors and announcements. Check Escape and focus return before accepting any modal.
 

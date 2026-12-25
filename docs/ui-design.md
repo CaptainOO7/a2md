@@ -79,7 +79,7 @@ Local images use their decoded dimensions. Local PDFs open inside the browser PD
 
 ### UX consolidation and quality refinement
 
-[V0.8.0 implementation and verification](ux-consolidation-design.md) is pending acceptance. The [backlog matrix](ux-consolidation-backlog.md) links earlier decisions to current evidence. Review counts and continuation, copy-specific delivery detail, highlighted search, selection scope and restore comparisons reuse the existing workspace and policy models. Adaptive controls include tablet finding return, clearer organization, labeled states, keyboard focus and nearby save feedback. V0.7.0 remains the official release.
+[V0.8.0 implementation and verification](ux-consolidation-design.md) is pending acceptance. The [backlog matrix](ux-consolidation-backlog.md) links earlier decisions to current evidence. Review counts and continuation, copy-specific delivery detail, highlighted search, selection scope and restore comparisons reuse the existing workspace and policy models. Adaptive controls include tablet finding return, clearer organization, labeled states, keyboard focus and nearby save feedback. The [Chrome-first acceptance policy and Q01–Q03 checks](ux-consolidation-design.md#chrome-first-acceptance-policy) retain the accessibility and responsive requirements. V0.7.0 remains the official release.
 
 ### Workspace settings and application management
 

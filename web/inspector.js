@@ -96,7 +96,7 @@ function findingDetails(f) {
   return `<div class="finding-detail"><p>${esc(f.description)}</p>
  ${!f.mapping.available ? '<p class="changed">Markdown anchor changed or ambiguous. Inspect the source manually.</p>' : ''}
  ${f.status === 'needs-recheck' ? '<p class="changed">Markdown changed. Reinspect before deciding again.</p>' : ''}
- ${f.note ? `<p>Dismissal reason · ${esc(f.note)}</p>` : ''}
+ ${f.note ? `<p>${f.status === 'dismissed' ? 'Dismissal reason' : 'Previous dismissal reason'} · ${esc(f.note)}</p>` : ''}
  <div class="decision">${compact.matches ? findingNavigation(f) : overlay() ? actionButton('Show context', 'context:' + f.id) : ''}${actions}</div></div>`;
 }
 function findingsContent(doc) {
@@ -163,6 +163,20 @@ function markSection(line) {
     if (b === current) b.setAttribute('aria-current', 'location');
     else b.removeAttribute('aria-current');
 }
+// A shorter viewport can put the focused action underneath the approval footer.
+window.addEventListener('resize', () => {
+  const action = document.activeElement.closest('#inspector .finding .decision button');
+  if (action) action.scrollIntoView({ block: 'nearest' });
+});
+function focusFinding(id) {
+  const button = $('[data-action="finding:' + id + '"]');
+  if (!button) return $('#finding-filter')?.focus();
+  const row = button.closest('.finding');
+  // Reopening or deciding can change row and footer heights after the inspector redraw.
+  const target = row.offsetHeight <= $('.tool-scroll').clientHeight ? row : button;
+  target.scrollIntoView({ block: 'nearest' });
+  button.focus({ preventScroll: true });
+}
 function refreshInspector(focus) {
   if (!$('#workspace')) return;
   $('.sub .review-badge').outerHTML = reviewBadge(D());
@@ -170,7 +184,8 @@ function refreshInspector(focus) {
   $('.review-actions').outerHTML = reviewActions(D());
   updateInspector();
   paintMapping();
-  if (focus) focusAction(focus);
+  if (focus?.startsWith('finding:')) focusFinding(focus.slice(8));
+  else if (focus) focusAction(focus);
 }
 function bindInspector() {
   updateInspector();
@@ -372,8 +387,7 @@ function confirmReview(kind, f, trigger) {
       save();
       refreshInspector();
       if (approve) focusAction('close-inspector');
-      else if ($('[data-action="finding:' + f.id + '"]')) focusAction('finding:' + f.id);
-      else $('#finding-filter')?.focus();
+      else focusFinding(f.id);
       announce(
         storageFailed
           ? 'Decision in memory only.'
