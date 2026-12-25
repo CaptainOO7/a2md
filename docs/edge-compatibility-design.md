@@ -1,6 +1,6 @@
 # V0.9.0 · Microsoft Edge compatibility and quality assurance
 
-Local acceptance candidate for the [released V0.8.0 design](ux-consolidation-design.md#v080-release-acceptance) at `c246775d3a349dd713db8987d69d05738b521094`. The 9.7/10 and 61 accepted screenshots belong to V0.8.0. The owner will assess these new comparisons separately. No release or score is implied.
+V0.9.0 is the final compatibility release of the [V0.8.0 frontend implementation](ux-consolidation-design.md#v080-release-acceptance) at `c246775d3a349dd713db8987d69d05738b521094`. See the [release acceptance](#v090-release-acceptance) for independent visual review and the subsequent release run.
 
 ## Scope and environment
 
@@ -100,7 +100,7 @@ The responsive suite separately checks 1920×1080, 1440×900, 1280×800, 1024×7
 
 ## Final regression matrix
 
-All 69 deterministic tests passed. The 19 established suites ran serially across the two browsers. Native zoom counts as one suite with three required invocations. Edge passed after the three initial window-size failures described in QA-01. Each browser finished with 19 passes, zero unresolved failures, zero skips and zero blocked suites. The additional compatibility checks are separate. No unexpected external requests were observed on the monitored application targets.
+All 69 deterministic tests passed. The 19 established suites ran serially across the two browsers. Native zoom counts as one suite with three required invocations. The earlier implementation run encountered the three initial Edge window-size failures in QA-01. The separate release run passed without retries. Each browser finished with 19 passes, zero unresolved failures, zero skips and zero blocked suites. The additional compatibility checks are separate. No unexpected external requests were observed on the monitored application targets.
 
 |Suite|Chrome|Edge|
 |---|---|---|
@@ -124,6 +124,7 @@ All 69 deterministic tests passed. The 19 established suites ran serially across
 |zoom|Pass|Pass|
 |acceptance-gallery|Pass|Pass|
 |compatibility (additional)|Pass|Pass|
+
 The review and verification suites include all five layout modes, CJK wrapping, gutter geometry, fitting, editing, decisions and approval invalidation. Interaction covers acquisition, validation, reordering, background conversion, cancellation, retry and interruption. Delivery covers draft confirmation, immutable snapshots, multiple destinations, all three conflict decisions, history, concurrent operations and failure recovery. Library exercises selection across progressive rendering, organization, deletion safeguards and retained historical copies. Settings and backup protect migration, preferences, guards, replacement and empty persistence. Consolidation and the targeted galleries exercise excerpts, continuation, state distinctions and keyboard reachability.
 
 ### Acceptance checklist
@@ -132,4 +133,48 @@ The review and verification suites include all five layout modes, CJK wrapping, 
 - [x] Domain, regression, fault injection, bidirectional transfer and native zoom checks.
 - [x] Primary Edge captures and current Chrome references compared, with no blocking defect identified.
 - [x] Application code, persistence and visual design retained.
-- [ ] Owner visual and interaction acceptance. Publication requires separate authorization.
+- [x] Owner visual and interaction acceptance and explicit release authorization received.
+
+## V0.9.0 release acceptance
+
+**Microsoft Edge Compatibility and Quality Assurance** closes the frontend-only UI prototype phase. The release tag is `v0.9.0-ui-prototype`. The application still identifies itself as V0.8.0 because the 18 files in `web/` match the V0.8.0 Git tree byte for byte. The release changes tests, documentation and representative evidence only.
+
+### Independent owner decision
+
+The owner inspected the comparison archive, accepted **25/25 pairs** and authorized publication with a **9.7/10** subjective assessment, preserving the V0.8.0 rating. The owner verified 50/50 PNGs and 52/52 manifest entries. Of the 25 pairs, 16 matched pixel for pixel, four differed in progress or timestamps, and five differed in scrollbars or negligible rendering. There were zero unexplained significant differences, blocking visual defects or required frontend corrections.
+
+The release check independently verified the accepted ZIP against SHA-256 `45b3a235bcbd9e57a2d7985c49d589bc0892c44698626e7610d5bce03b340dde`, checked its entries against the original directory and confirmed the manifest. All 50 PNGs in the separate release package retain their original bytes. The full archives remain outside Git. The release package includes the side-by-side gallery, inspection index, browser metadata, regression summary and a new manifest. Release ZIP SHA-256 `35cb812e3df20ac706802d6fe58e5c7c0ab4c0fc60b7a3f7cdb0adc1a35d9f5f`.
+
+|Accepted state|Chrome|Edge|
+|---|---|---|
+|Desktop three-pane review|[Chrome](v0.9.0/chrome/04-three-pane-review.png)|[Edge](v0.9.0/edge/04-three-pane-review.png)|
+|Source mapping and verification|[Chrome](v0.9.0/chrome/05-source-mapping.png)|[Edge](v0.9.0/edge/05-source-mapping.png)|
+|Filename conflict preview|[Chrome](v0.9.0/chrome/08-keep-both.png)|[Edge](v0.9.0/edge/08-keep-both.png)|
+|Compact laptop keyboard focus|[Chrome](v0.9.0/chrome/15-compact-finding-focus.png)|[Edge](v0.9.0/edge/15-compact-finding-focus.png)|
+|Restore at native 200% zoom|[Chrome](v0.9.0/chrome/25-restore-200.png)|[Edge](v0.9.0/edge/25-restore-200.png)|
+
+[Published release notes](https://github.com/CaptainOO7/a2md/releases/tag/v0.9.0-ui-prototype) · [Accepted QA implementation](https://github.com/CaptainOO7/a2md/commit/5eb0798ac9ee0b2e096d55f1ef91c23cf5f06e7e)
+
+### Release-side verification
+
+The [complete matrix](#final-regression-matrix) was rerun serially on macOS 27.2 (26B123), arm64, using the installed Chrome 159.0.8154.113 and Edge 159.0.4402.72 in isolated headless profiles. All 69 deterministic tests and 41 syntax checks passed. Both browsers passed 19/19 suites and the additional compatibility suite. No tests were skipped, blocked or retried in this release run. No unexpected external application requests were seen in the monitored targets.
+
+The native zoom and eight responsive sizes listed above passed again. QA-01 matched browser content dimensions without weakening zoom assertions. QA-02 made sample order reproducible for the phone comparison. Both were resolved during implementation. No outstanding application defect was identified within the tested scope.
+
+Each browser exported a populated workspace. The opposite browser selected the downloaded file, confirmed replacement and matched both persisted and live records against that file after replacement and reload. The hashes in the earlier portability table describe implementation runs. Release-run transfer hashes are recorded separately in the local regression summary. Invalid inputs, rejected writes, unfinished operations, stale confirmations, unrelated local storage and bounded startup retry retained their protections.
+
+### Browser support policy
+
+|Environment|Policy|Verification|
+|---|---|---|
+|Chrome on macOS|Primary|Full prototype matrix passed|
+|Microsoft Edge on macOS|Primary|Full prototype matrix passed|
+|Chrome and Edge on Windows|Primary deployment targets|Platform verification pending|
+|Safari and Firefox|Secondary|Deferred|
+|VoiceOver speech and interaction|Pre-production accessibility check|Deferred|
+
+Native browser zoom and downloads were exercised. File selection used browser inputs through CDP, with synthetic acquisition events for drag and paste. Keyboard tests and browser accessibility-tree inspection do not establish VoiceOver behavior, native Finder operation or accessibility conformance. The deferred environments do not block this prototype release.
+
+### Preserved boundaries
+
+The `a2md-workspace-v3` key and readable `a2md-workspace-backup` schema 1 remain unchanged. Restore validates up to 32 MiB and replaces the workspace. Original binary source files stay outside both storage and backups. Unfinished operations block backup, restore and clearing. Conversion, verification and one-way Markdown delivery remain simulations. Approval is revision-bound and reinspection remains conservative. R04 comprehensive revision history and Markdown comparisons and R05 granular reinspection invalidation remain deferred.
