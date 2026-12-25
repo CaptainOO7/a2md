@@ -79,7 +79,7 @@ Local images use their decoded dimensions. Local PDFs open inside the browser PD
 
 ### Workspace settings and application management
 
-V0.7.0 is implemented and pending owner visual and interaction acceptance. V0.6.0 remains the released baseline. Settings uses a compact category rail, a scrollable form and a tablet category selector. Valid preferences save locally. Prototype Tools holds the specialized demonstrations. Storage & Backup separates routine export from validated full replacement and guarded clearing. See the [management design and test guide](settings-application-management-design.md).
+The [V0.7.0 release](settings-application-management-design.md#v070-release-acceptance) follows owner inspection of 36 screenshots (9.5/10). The owner accepted 33 unchanged. In views 18–20 the warning and native disabled state now agree. Export, restore and clear become available when both queues settle. Active-run links and preference reset remain available. Settings uses a compact category rail, a scrollable form and a tablet category selector. Valid preferences save locally. Prototype Tools holds the specialized demonstrations. Storage & Backup separates routine export from validated full replacement and guarded clearing. See the [management design and test guide](settings-application-management-design.md).
 
 ### Document library
 

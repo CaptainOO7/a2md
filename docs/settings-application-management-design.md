@@ -1,6 +1,6 @@
 # Workspace settings and application management · V0.7.0
 
-Implementation complete, pending owner visual and interaction acceptance. [V0.6.0](document-library-design.md#v060-release-acceptance) remains the released baseline. This build adds no backend, provider integration or authentication.
+Released as `v0.7.0-ui-prototype` following the [V0.6.0 library baseline](document-library-design.md#v060-release-acceptance). See [release acceptance](#v070-release-acceptance). This build adds no backend, provider integration or authentication.
 
 ## Settings workspace
 
@@ -15,7 +15,7 @@ Open Settings at the foot of the application sidebar. Back returns to the previo
 | Delivery | Select a mock namespace and folder or create a validated folder. Show the fixed delivery rules. |
 | Storage & Backup | Inspect local data, export, validate a replacement, reset preferences or clear the workspace. |
 | Prototype Tools | Add samples and prepare one-shot scenarios through the existing workflows. |
-| About | Show version, pending status, supported capabilities, repository link and simulation boundaries. |
+| About | Show version, UI prototype status, supported capabilities, repository link and simulation boundaries. |
 
 ## Preferences and migration
 
@@ -67,3 +67,49 @@ Run `node --test tests/*.test.cjs`. With the existing preview on loopback port 8
 - Chrome downloads a real JSON file. CDP selects local backup files. Synthetic File and DataTransfer inputs exercise source acquisition. Quota errors and some scheduler timing are controlled in the test profile. Network monitoring covers page requests in settings, backup, delivery and library suites.
 
 Safari, Firefox, screen readers, native file chooser behavior and OS download prompts remain unverified. Browser storage capacity and full-file memory use limit scale. Production storage, original-file persistence, multi-device and cross-tab coordination, incremental backups, real extraction, verification and cloud services remain deferred. Prior [library](document-library-design.md), [delivery](cloud-synchronization-design.md) and [review](review-verification-design.md) acceptance records and deferred work still apply.
+
+## V0.7.0 release acceptance
+
+### Owner decision
+
+The owner independently inspected all 36 original screenshots of implementation `e19b606d7995287bc8ce09d3c9ef7d2ab6d07412` and rated the experience **9.5/10**. The review covered 28 desktop, four laptop and four tablet views. The owner accepted 33 unchanged and authorized release after correcting the availability of management actions in 18 (conversion), 19 (synchronization) and 20 (filename conflict).
+
+The approved design keeps preferences browser-local, uses one settings workspace with eight categories, preserves fixed workflow policies, and centralizes specialized simulations in Prototype Tools. Backup includes the full durable workspace and historical snapshots. Restore requires validated full replacement. Clearing is a separate guarded decision.
+
+### Refinement and evidence
+
+The same eligibility result now drives the warning, counts and native disabled state of **Export workspace**, **Restore workspace** and **Clear workspace**. Unfinished work in either scheduler keeps all three unavailable. The warning links to active runs. Reset preferences stays available. The controls recover in place when the last job settles. Snapshot and commitment checks remain independent of the buttons. About identifies a2md V0.7.0 as a UI prototype.
+
+The external release gallery preserves all 36 original PNGs byte for byte. Release-side inspection covers supplementary captures 37–39 (corrected guards), 40 (automatic recovery) and 41 (About). The owner’s original rating and inspection count apply to the original evidence only.
+
+[General](v0.7.0/01-general.png) · [Workspace & Editor](v0.7.0/02-editor.png) · [Storage & Backup](v0.7.0/08-storage.png) · [Corrected conversion guard](v0.7.0/37-conversion-guard.png) · [Clear confirmation](v0.7.0/23-clear.png)
+
+### Release verification
+
+The implementation baseline reported 58 deterministic tests and 12 headless Chrome suites. The final release run used disposable browser profiles against the loopback preview. These are engineering checks, separate from owner inspection.
+
+| Check | Final result |
+| --- | --- |
+| Node domain tests | 59 passed, including the original 58 and an additional test of concurrent job guards before serialization and replacement |
+| Headless Chrome | 12 passed — review, interaction, verification, gallery, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, backup and settings-gallery |
+| Guard interaction | Native disabled controls rejected activation. Keyboard navigation to active work, automatic reactivation, simultaneous jobs, stale restore and clear confirmations and direct export invocation were checked. |
+| Startup | Ordered loading succeeded normally, one dropped script request recovered, and two failures stopped loading with visible reload guidance. |
+| Backup and recovery | A real Chrome JSON download restored all durable records with deep equality, including 17 documents across all lifecycle states, approvals, findings, collections, tags, preferences, conversion history, 11 simulated copies, 12 attempts and one deletion identity. |
+| Rejection and clearing | Invalid JSON, unsupported schema and broken references were rejected. Simulated quota rejection preserved prior memory and storage. Cancel, Escape, exact typed confirmation, acknowledgment, empty reload and preservation of unrelated origin storage were exercised. |
+| Regression boundaries | Preference migration, advisory source reselection, reduced motion and responsive layout passed. Monitored page traffic in Settings, backup, delivery and library suites showed no unexpected external requests. JavaScript syntax and Git whitespace checks passed. |
+
+The first release backup run stopped at the new Enter navigation assertion. The CDP helper sent the key code without the carriage-return text used by the existing verification harness. After aligning the helper, the backup, settings and settings-gallery suites passed. The application’s keyboard handlers did not change.
+
+Schema 1 accepts files up to 32 MiB. The backup is readable and may contain sensitive historical Markdown. Original file bytes are excluded. No automatic remote backup exists. Restore replaces records in `a2md-workspace-v3` without merging. The single-key write protects against rejected writes within this architecture. It provides neither cross-tab transactions nor guaranteed crash-proof durability. Clearing is not secure erasure. Browser capacity limits apply. Production storage remains deferred. Conversion, verification and delivery are simulated. Native OS interactions, assistive speech, Firefox and Safari remain unverified.
+
+### Deferred improvements
+
+1. Show current and incoming workspace counts together in the restore preview.
+2. Give destructive replacement stronger warning emphasis.
+3. Show export preparation time and estimated backup size.
+4. Place the supported backup size limit beside the file selector.
+5. Provide a persistent accessible link to backup-format documentation and storage limits.
+6. Replace the radio-like appearance indicator with a read-only Dark theme label.
+7. Place automatic-save feedback closer to the edited preference.
+
+These items are non-blocking. Earlier deferred decisions remain in the [V0.4.0](review-verification-design.md#v040-release-acceptance), [V0.5.0](cloud-synchronization-design.md#v050-release-acceptance) and [V0.6.0](document-library-design.md#v060-release-acceptance) records.
