@@ -24,12 +24,24 @@ if (
     'responsive',
     'accessibility',
     'backup',
+    'compatibility',
   ].includes(suite)
 )
   throw Error(
-    'Choose review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
+    'Choose compatibility, review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
   );
-const rootDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'a2md-test-'));
+const browser = process.env.A2MD_BROWSER || 'chrome';
+assert(['chrome', 'edge'].includes(browser), 'A2MD_BROWSER must be chrome or edge');
+const app = browser === 'edge' ? 'Microsoft Edge' : 'Google Chrome';
+const executable = (browser === 'edge' ? process.env.EDGE_BIN : process.env.CHROME_BIN) ||
+  `/Applications/${app}.app/Contents/MacOS/${app}`;
+const version = require('node:child_process').execFileSync(executable, ['--version'], {
+  encoding: 'utf8', timeout: 10000,
+}).trim();
+assert(version.startsWith(app + ' '), 'Unexpected executable product: ' + version);
+const output = path.resolve(process.env.A2MD_OUTPUT || require('node:os').tmpdir());
+const rootDir = fs.mkdtempSync(path.join(output, browser + '-' + suite + '-'));
+console.log(version, executable, rootDir);
 process.chdir(rootDir);
 fs.mkdirSync('shots');
 if (suite.includes('gallery')) console.log('Screenshots', path.join(rootDir, 'shots'));
@@ -37,7 +49,7 @@ const profile = fs.mkdtempSync(process.cwd() + '/test-');
 if (suite === 'zoom') {
   const factor = Number(process.argv[3]);
   assert([1.25, 1.5, 2].includes(factor), 'Choose a zoom factor of 1.25, 1.5 or 2');
-  // Only this disposable profile uses Chrome's native zoom preference.
+  // Only this disposable profile uses the browser's native zoom preference.
   fs.mkdirSync(profile + '/Default');
   fs.writeFileSync(
     profile + '/Default/Preferences',
@@ -46,7 +58,7 @@ if (suite === 'zoom') {
   console.log('Screenshots', path.join(rootDir, 'shots'));
 }
 const chrome = spawn(
-  process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  executable,
   [
     '--headless=new',
     '--remote-debugging-pipe',
@@ -61,6 +73,7 @@ const chrome = spawn(
   ],
   { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] },
 );
+chrome.on('error', (err) => { throw Error(app + ' launch failed: ' + err.message); });
 const timeout = setTimeout(() => {
   console.error('Browser suite timed out');
   process.exitCode = 1;
@@ -68,8 +81,13 @@ const timeout = setTimeout(() => {
 }, 150000);
 chrome.on('exit', () => {
   clearTimeout(timeout);
-  if (Object.keys(callbacks).length) process.exitCode = 1;
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  if (Object.keys(callbacks).length) {
+    console.error(app + ' disconnected with pending CDP requests');
+    process.exitCode = 1;
+  }
 });
+let interceptScript;
 let buf = '',
   id = 0,
   sid,
@@ -89,6 +107,12 @@ chrome.stdio[4].setEncoding('utf8').on('data', (d) => {
     if (o.method === 'Runtime.exceptionThrown') {
       console.error(o.params.exceptionDetails);
       process.exitCode = 1;
+    }
+    if (o.method === 'Fetch.requestPaused') {
+      const { requestId, request } = o.params;
+      if (interceptScript(request.url))
+        void call('Fetch.failRequest', { requestId, errorReason: 'Failed' });
+      else void call('Fetch.continueRequest', { requestId });
     }
     if (o.id) {
       callbacks[o.id](o);
@@ -112,6 +136,13 @@ const js = async (expression) => {
   if (r.exceptionDetails) throw Error(r.exceptionDetails.exception.description);
   return r.result.value;
 };
+async function intercept(fail) {
+  interceptScript = fail;
+  await call('Fetch.enable', {
+    patterns: [{ urlPattern: 'http://127.0.0.1:8000/*.js', resourceType: 'Script' }],
+  });
+  return () => call('Fetch.disable');
+}
 async function size(width, height) {
   await call('Emulation.setDeviceMetricsOverride', {
     width,
@@ -141,29 +172,25 @@ async function click(action) {
   await wait(50);
 }
 (async () => {
+  const info = await call('Browser.getVersion');
+  console.log('CDP', info.product, info.userAgent);
+  const [brand, build] = info.product.split('/');
+  assert(browser === 'edge' ? brand === 'Edg' : ['Chrome', 'HeadlessChrome'].includes(brand));
+  assert.equal(build, version.slice(app.length + 1));
+  await call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: rootDir });
   let { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   sid = (await call('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  if (suite === 'zoom') {
+    // Match content dimensions independently of the browser's window borders.
+    const { windowId } = await call('Browser.getWindowForTarget', { targetId });
+    await call('Browser.setContentsSize', { windowId, width: 1920, height: 1080 });
+  }
   await call('Runtime.enable');
-  if (
-    [
-      'performance',
-      'zoom',
-      'consolidation',
-      'consolidation-gallery',
-      'acceptance-gallery',
-      'responsive',
-      'accessibility',
-    ].includes(suite) ||
-    suite.startsWith('delivery') ||
-    suite.startsWith('library') ||
-    suite.startsWith('settings') ||
-    suite === 'backup'
-  )
-    await call('Network.enable');
+  await call('Network.enable');
   if (suite !== 'zoom') await size(1920, 1080);
   await open();
 
-  await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs });
+  await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs, intercept });
 })()
   .catch((e) => {
     console.error(e);

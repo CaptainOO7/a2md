@@ -79,7 +79,7 @@ Local images use their decoded dimensions. Local PDFs open inside the browser PD
 
 ### UX consolidation and quality refinement
 
-The owner [accepted V0.8.0](ux-consolidation-design.md#v080-release-acceptance) with 61/61 screenshots and a 9.7/10 assessment. The [backlog matrix](ux-consolidation-backlog.md) links earlier decisions to current evidence. Review counts and continuation, copy-specific delivery detail, highlighted search, selection scope and restore comparisons reuse the existing workspace and policy models. Adaptive controls include tablet finding return, clearer organization, labeled states, keyboard focus and nearby save feedback. The [Chrome-first acceptance policy and Q01–Q03 checks](ux-consolidation-design.md#chrome-first-acceptance-policy) retain the accessibility and responsive requirements. V0.8.0 is the released UI prototype baseline. V0.9.0 is reserved for Microsoft Edge compatibility and quality assurance.
+The owner [accepted V0.8.0](ux-consolidation-design.md#v080-release-acceptance) with 61/61 screenshots and a 9.7/10 assessment. The [backlog matrix](ux-consolidation-backlog.md) links earlier decisions to current evidence. Review counts and continuation, copy-specific delivery detail, highlighted search, selection scope and restore comparisons reuse the existing workspace and policy models. Adaptive controls include tablet finding return, clearer organization, labeled states, keyboard focus and nearby save feedback. The [Chrome-first acceptance policy and Q01–Q03 checks](ux-consolidation-design.md#chrome-first-acceptance-policy) retain the accessibility and responsive requirements. V0.8.0 established the frontend implementation baseline for V0.9.0 compatibility testing.
 
 ### Workspace settings and application management
 
@@ -123,3 +123,9 @@ The project owner reviewed all ten screenshots and approved implementation `4ffd
 | Laptop (1280×800) and tablet (768×1024) layouts | Acceptable. Further responsive refinements are deferred and do not block this milestone. |
 
 Chrome functional regression checks passed. The copy check verified the Markdown payload using a clipboard substitute. Safari and Firefox remain unverified. This approval covers the frontend prototype only. Document conversion and cloud synchronization remain simulated.
+
+## V0.9.0 · Release acceptance
+
+The [macOS Edge and Chrome comparison](edge-compatibility-design.md) retains all 18 released frontend assets. The test harness uses matched native content sizes for zoom and an explicit filename sort for the phone comparison. No design or domain change was required. V0.9.0 is the final compatibility release of the frontend-only UI prototype phase. About retains V0.8.0, the unchanged frontend implementation version.
+
+The owner accepted all 25 matched pairs at 9.7/10. Separately, the release run passed 69 deterministic tests, all 19 suites in each primary macOS browser and two additional backup transfers. The [acceptance record](edge-compatibility-design.md#v090-release-acceptance) includes the comparison results, QA-01 and QA-02, native zoom, evidence and support boundaries. Windows Chrome and Edge remain pending, with Safari, Firefox and VoiceOver deferred.
