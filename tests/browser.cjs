@@ -24,10 +24,11 @@ if (
     'responsive',
     'accessibility',
     'backup',
+    'compatibility',
   ].includes(suite)
 )
   throw Error(
-    'Choose review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
+    'Choose compatibility, review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
   );
 const browser = process.env.A2MD_BROWSER || 'chrome';
 assert(['chrome', 'edge'].includes(browser), 'A2MD_BROWSER must be chrome or edge');
@@ -86,6 +87,7 @@ chrome.on('exit', () => {
     process.exitCode = 1;
   }
 });
+let interceptScript;
 let buf = '',
   id = 0,
   sid,
@@ -105,6 +107,12 @@ chrome.stdio[4].setEncoding('utf8').on('data', (d) => {
     if (o.method === 'Runtime.exceptionThrown') {
       console.error(o.params.exceptionDetails);
       process.exitCode = 1;
+    }
+    if (o.method === 'Fetch.requestPaused') {
+      const { requestId, request } = o.params;
+      if (interceptScript(request.url))
+        void call('Fetch.failRequest', { requestId, errorReason: 'Failed' });
+      else void call('Fetch.continueRequest', { requestId });
     }
     if (o.id) {
       callbacks[o.id](o);
@@ -128,6 +136,13 @@ const js = async (expression) => {
   if (r.exceptionDetails) throw Error(r.exceptionDetails.exception.description);
   return r.result.value;
 };
+async function intercept(fail) {
+  interceptScript = fail;
+  await call('Fetch.enable', {
+    patterns: [{ urlPattern: 'http://127.0.0.1:8000/*.js', resourceType: 'Script' }],
+  });
+  return () => call('Fetch.disable');
+}
 async function size(width, height) {
   await call('Emulation.setDeviceMetricsOverride', {
     width,
@@ -175,7 +190,7 @@ async function click(action) {
   if (suite !== 'zoom') await size(1920, 1080);
   await open();
 
-  await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs });
+  await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs, intercept });
 })()
   .catch((e) => {
     console.error(e);
