@@ -643,3 +643,33 @@ button.erase:hover {
     max-width: 54%;
   }
 }
+@media (max-width: 420px) {
+  .scope-strip {
+    flex-wrap: wrap;
+    column-gap: 6px;
+    row-gap: 0;
+  }
+  .scope-strip button {
+    gap: 3px;
+  }
+}
+@media (max-width: 660px) {
+  .documents > :not(.library-body) {
+    flex-shrink: 0;
+  }
+  .library-heading > div {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 420px) {
+  .documents-table td:nth-child(2) {
+    grid-column: 2/-1;
+  }
+  .documents-table td:last-child {
+    grid-column: 2/-1;
+    grid-row: 4;
+  }
+  .documents-table .library-actions {
+    justify-content: flex-start;
+  }
+}

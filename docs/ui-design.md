@@ -77,6 +77,10 @@ Fit page uses the smaller ratio of available width and height to intrinsic page 
 
 Local images use their decoded dimensions. Local PDFs open inside the browser PDF viewer, which owns page navigation and zoom. The app does not infer page counts for imports. File object URLs expire on reload, after which the saved demo uses a labeled mock preview. No extraction occurs.
 
+### UX consolidation and quality refinement
+
+[V0.8.0 implementation and verification](ux-consolidation-design.md) is pending acceptance. The [backlog matrix](ux-consolidation-backlog.md) links earlier decisions to current evidence. Review counts and continuation, copy-specific delivery detail, highlighted search, selection scope and restore comparisons reuse the existing workspace and policy models. Adaptive controls include tablet finding return, clearer organization, labeled states, keyboard focus and nearby save feedback. V0.7.0 remains the official release.
+
 ### Workspace settings and application management
 
 The [V0.7.0 release](settings-application-management-design.md#v070-release-acceptance) follows owner inspection of 36 screenshots (9.5/10). The owner accepted 33 unchanged. In views 18–20 the warning and native disabled state now agree. Export, restore and clear become available when both queues settle. Active-run links and preference reset remain available. Settings uses a compact category rail, a scrollable form and a tablet category selector. Valid preferences save locally. Prototype Tools holds the specialized demonstrations. Storage & Backup separates routine export from validated full replacement and guarded clearing. See the [management design and test guide](settings-application-management-design.md).

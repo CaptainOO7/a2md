@@ -189,7 +189,7 @@ function sidebar() {
       '<span>New document</span>',
       '<span class="label">New document</span>',
     ) +
-    '<div class="nav-list">' +
+    '<nav aria-label="Workspaces" class="nav-list">' +
     [
       ['workspace', 'grid', 'Workspace'],
       ['documents', 'library', 'Documents'],
@@ -213,7 +213,7 @@ function sidebar() {
           '</span></button>',
       )
       .join('') +
-    '</div>' +
+    '</nav>' +
     collectionLinks() +
     '<div><div class="section-label">Recent documents</div><div class="recents">' +
     visible
@@ -272,7 +272,7 @@ function refreshStatus() {
   const foot = $('.status');
   if (!foot) return;
   const value = currentStatus();
-  if (foot.textContent.includes(value)) return;
+  if (foot.querySelector('.inline span:last-child')?.textContent === value) return;
   foot.outerHTML = status();
 }
 function currentStatus() {
@@ -343,6 +343,7 @@ function render() {
     '</main></div>' +
     status() +
     '</div>';
+  $('.sidebar .nav.active')?.setAttribute('aria-current', 'page');
   if (screen === 'documents') bindLibrary();
   if (stage === 'review' && screen === 'workspace') {
     bindReview();

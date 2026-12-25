@@ -428,3 +428,13 @@
 .dialog .replace-warning strong {
   color: var(--warning);
 }
+@media (max-width: 420px) {
+  .settings-picker {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .settings-picker select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

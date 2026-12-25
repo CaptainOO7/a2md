@@ -429,6 +429,10 @@ module.exports = async (
   await guardShot('37-conversion-guard');
   await focusRun('visit');
   await key('Tab', 9);
+  await ok(
+    'document.activeElement.matches(".settings-content a")&&document.activeElement.href.includes("settings-application-management-design")',
+  );
+  await key('Tab', 9);
   await ok('document.activeElement.dataset.action==="reset-prefs"');
   await focusRun('visit');
   await key('Enter', 13);

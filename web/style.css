@@ -1880,3 +1880,19 @@ button:disabled {
     display: none;
   }
 }
+@media (max-width: 420px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .top,
+  .top-right {
+    gap: 4px;
+  }
+  .top-right {
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .top-right button {
+    flex-shrink: 0;
+  }
+}
