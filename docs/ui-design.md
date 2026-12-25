@@ -123,3 +123,7 @@ The project owner reviewed all ten screenshots and approved implementation `4ffd
 | Laptop (1280×800) and tablet (768×1024) layouts | Acceptable. Further responsive refinements are deferred and do not block this milestone. |
 
 Chrome functional regression checks passed. The copy check verified the Markdown payload using a clipboard substitute. Safari and Firefox remain unverified. This approval covers the frontend prototype only. Document conversion and cloud synchronization remain simulated.
+
+## V0.9.0 · Compatibility review
+
+The [macOS Edge and Chrome comparison](edge-compatibility-design.md) retains all 18 released frontend assets. The test harness uses matched native content sizes for zoom and an explicit filename sort for the phone comparison. No design or domain change was required. Owner acceptance and publication are pending.
