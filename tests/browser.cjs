@@ -165,6 +165,11 @@ async function click(action) {
   await call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: rootDir });
   let { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   sid = (await call('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  if (suite === 'zoom') {
+    // Match content dimensions independently of the browser's window borders.
+    const { windowId } = await call('Browser.getWindowForTarget', { targetId });
+    await call('Browser.setContentsSize', { windowId, width: 1920, height: 1080 });
+  }
   await call('Runtime.enable');
   await call('Network.enable');
   if (suite !== 'zoom') await size(1920, 1080);
