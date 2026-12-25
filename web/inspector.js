@@ -30,22 +30,21 @@ function reviewBadge(d) {
   return `<span class="review-badge ${style}" title="Markdown revision ${d.revision}">${label}</span>`;
 }
 function reviewActions(d) {
-  return `<div class="review-actions">${!reviewedNow(d) ? btn('Mark reviewed', 'check', 'mark-reviewed') : ''}${actionButton(I('panel') + 'Verify', 'inspect', 'secondary inspect-toggle', `aria-expanded="${toolsFor(d).open}" aria-controls="inspector"`)}</div>`;
+  return `<div class="review-actions">${!reviewedNow(d) ? btn('Mark reviewed', 'check', 'mark-reviewed') : ''}${actionButton(I('panel') + 'Verify' + (d.verificationDemo ? ' · ' + findingCounts(d).attention : ''), 'inspect', 'secondary inspect-toggle', `aria-expanded="${toolsFor(d).open}" aria-controls="inspector" aria-label="Verify${d.verificationDemo ? ' · ' + findingCounts(d).open + ' open, ' + findingCounts(d)['needs-recheck'] + ' require reinspection' : ''}"`)}</div>`;
 }
 function nextReviewLink(doc) {
   const run = findRun(doc.runId);
   if (!run || run.items.length < 2) return '';
-  const { results } = reviewBatch(run, docs),
-    i = results.indexOf(doc);
-  const next = [...results.slice(i + 1), ...results.slice(0, i)].find(needsReview);
-  return next ? btn('Review next', 'right', 'review:' + next.id, 'secondary next-review') : '';
+  const { eligible, approved, next } = continuation(run, docs, doc);
+  return `<span class="batch-meter">${approved} / ${eligible} approved${approved === eligible ? ' · Review complete' : ''}</span>${next ? actionButton('Review next <span>' + esc(next.output) + '</span>' + I('right'), 'review:' + next.id, 'secondary next-review', 'title="' + esc(next.output) + '"') : ''}`;
 }
 function batchProgress(run) {
-  const { results, reviewed, approved, remaining } = reviewBatch(run, docs);
+  const { results, reviewed, approved } = reviewBatch(run, docs);
+  const next = results.find((d) => !approvedNow(d));
   if (run.items.length < 2) return '';
   if (!results.length)
     return '<div class="batch-progress">No local documents available for review</div>';
-  return `<div class="batch-progress"><strong>Review</strong><span>${reviewed} of ${results.length} reviewed</span><span>${approved} approved</span><span>${remaining.length} need review or reapproval</span>${remaining.length ? btn('Review next', 'right', 'review:' + remaining[0].id, 'secondary next-review') : ''}</div>`;
+  return `<div class="batch-progress"><strong>Review</strong><span>${reviewed} of ${results.length} reviewed</span><span>${approved} approved</span><span>${approved === results.length ? 'Review complete' : results.length - approved + ' awaiting approval'}</span>${next ? btn('Review next · ' + next.output, 'right', 'review:' + next.id, 'secondary next-review') : ''}</div>`;
 }
 function verificationPaper(number) {
   // These content regions are intrinsic parts of the 500px page. Its transform
@@ -74,8 +73,20 @@ const findingState = (f) =>
     open: 'Open',
     resolved: 'Resolved',
     dismissed: 'Dismissed',
-    'needs-recheck': 'Needs recheck',
+    'needs-recheck': 'Reinspection required',
   })[f.status];
+function findingBadge(f) {
+  const icon = { open: 'info', resolved: 'check', dismissed: 'minus', 'needs-recheck': 'history' }[
+    f.status
+  ];
+  return `<span class="decision-state ${f.status}">${I(icon)}${findingState(f)}</span>`;
+}
+function matchingFindings(doc, t) {
+  return doc.findings.filter(
+    (f) =>
+      t.filter === 'all' || (t.filter === 'attention' ? outstanding(f) : f.status === t.filter),
+  );
+}
 function findingDetails(f) {
   const actions =
     f.status === 'open'
@@ -86,27 +97,26 @@ function findingDetails(f) {
  ${!f.mapping.available ? '<p class="changed">Markdown anchor changed or ambiguous. Inspect the source manually.</p>' : ''}
  ${f.status === 'needs-recheck' ? '<p class="changed">Markdown changed. Reinspect before deciding again.</p>' : ''}
  ${f.note ? `<p>Dismissal reason · ${esc(f.note)}</p>` : ''}
- <div class="decision">${overlay() ? actionButton('Show context', 'context:' + f.id) : ''}${actions}</div></div>`;
+ <div class="decision">${compact.matches ? findingNavigation(f) : overlay() ? actionButton('Show context', 'context:' + f.id) : ''}${actions}</div></div>`;
 }
 function findingsContent(doc) {
   if (!doc.verificationDemo)
     return '<p class="tool-note">Findings unavailable. No automated checks were performed. Review the Markdown manually.</p>';
+  const counts = findingCounts(doc);
   const filters = [
     ['all', 'All findings'],
-    ['open', 'Open or needs recheck'],
+    ['attention', 'Needs attention'],
+    ['open', 'Open'],
+    ['needs-recheck', 'Reinspection required'],
     ['resolved', 'Resolved'],
     ['dismissed', 'Dismissed'],
   ];
-  const list = doc.findings.filter(
-    (f) =>
-      tool().filter === 'all' ||
-      (tool().filter === 'open' ? outstanding(f) : f.status === tool().filter),
-  );
-  return `<div class="finding-filter"><span>Simulated findings</span><select aria-label="Filter findings" id="finding-filter">${filters.map(([k, label]) => `<option value="${k}" ${tool().filter === k ? 'selected' : ''}>${label}</option>`).join('')}</select></div>${
+  const list = matchingFindings(doc, tool());
+  return `<div class="finding-filter"><div class="finding-counts"><strong>${counts.attention} need attention</strong><span>${counts.open} open · ${counts['needs-recheck']} require reinspection</span><span>${counts.resolved} resolved · ${counts.dismissed} dismissed</span></div><select aria-label="Filter findings" id="finding-filter">${filters.map(([k, label]) => `<option value="${k}" ${tool().filter === k ? 'selected' : ''}>${label} · ${k === 'all' ? doc.findings.length : counts[k]}</option>`).join('')}</select></div>${
     list
       .map((f) => {
         const selected = tool().selected === f.id;
-        return `<section class="finding ${selected ? 'picked' : ''}">${actionButton(`<span class="finding-meta"><b class="${f.severity === 'High' ? 'bad' : 'changed'}">${f.severity}</b> · ${f.category}</span><strong>${esc(f.title)}</strong><span class="finding-meta">Page ${f.page} · ${findingState(f)}${f.mapping.available ? '' : ' · Unlinked'}</span>`, 'finding:' + f.id, 'finding-button', `aria-expanded="${selected}"`)}${selected ? findingDetails(f) : ''}</section>`;
+        return `<section class="finding ${selected ? 'picked' : ''}">${actionButton(`<span class="finding-meta"><b class="${f.severity === 'High' ? 'bad' : 'changed'}">${f.severity}</b> · ${f.category}</span><strong>${esc(f.title)}</strong><span class="finding-meta">Page ${f.page} · ${findingBadge(f)}${f.mapping.available ? '' : ' · Unlinked'}</span>`, 'finding:' + f.id, 'finding-button', `aria-expanded="${selected}"`)}${selected ? findingDetails(f) : ''}</section>`;
       })
       .join('') || '<p class="tool-note">No findings match this filter.</p>'
   }`;
@@ -117,7 +127,7 @@ function reviewFooter(doc) {
     n = blockers(doc).length;
   return `<div class="review-footer"><div class="revision"><strong>Revision ${doc.revision}</strong>${reviewBadge(doc)}</div>
  ${r.reviewedAtRevision ? `<small>Reviewed r${r.reviewedAtRevision}${approved ? ` · ${approved.withdrawn ? 'Withdrawn' : 'Approved'} r${approved.revision} · ${new Date(approved.at).toLocaleDateString()}` : ''}</small>` : ''}
- ${n ? `<small class="changed">Resolve or dismiss ${n} open finding${n === 1 ? '' : 's'} before approval.</small>` : ''}
+ ${n ? `<small class="changed">Before approval · ${findingCounts(doc).open} open · ${findingCounts(doc)['needs-recheck']} require reinspection</small>` : ''}
  ${storageFailed ? '<small class="bad">Storage unavailable · Changes are temporary.</small>' : ''}
  <div class="decision">${!r.started ? actionButton('Start review', 'start-review') : ''}${actionButton(approvedNow(doc) ? 'Approved' : 'Approve revision', 'approve', 'primary', n || approvedNow(doc) ? 'disabled' : '')}</div></div>`;
 }
@@ -156,6 +166,7 @@ function markSection(line) {
 function refreshInspector(focus) {
   if (!$('#workspace')) return;
   $('.sub .review-badge').outerHTML = reviewBadge(D());
+  $('.review-links').innerHTML = libraryBack(D()) + batchLink(D()) + nextReviewLink(D());
   $('.review-actions').outerHTML = reviewActions(D());
   updateInspector();
   paintMapping();
@@ -249,14 +260,19 @@ function navigateMapping(id, origin) {
   if (!f) return;
   t.selected = id;
   t.tab = 'findings';
-  if (origin !== 'finding') t.filter = 'all';
+  if (origin === 'context' || origin === 'md-context') {
+    t.contextTop = $('.tool-scroll')?.scrollTop || 0;
+    t.returning = true;
+  } else if (origin !== 'finding' && !t.returning) t.filter = 'all';
   const fromEditor = origin === 'editor',
     fromSource = origin === 'region';
   const e = $('#editor'),
     selection = e && [e.selectionStart, e.selectionEnd];
   const needsLayout = compact.matches || !$('.paper-scroll') || !e;
   if (overlay() && origin !== 'finding') t.open = false;
-  if (compact.matches) t.mobile = fromSource && f.mapping.available ? 'markdown' : 'source';
+  if (compact.matches)
+    t.mobile =
+      (fromSource || origin === 'md-context') && f.mapping.available ? 'markdown' : 'source';
   else if (needsLayout) {
     mode = 'split';
     tab = 'editor';
@@ -311,7 +327,7 @@ function confirmReview(kind, f, trigger) {
       ? 'Dismiss finding'
       : 'Resolve finding';
   const text = approve
-    ? `You are accepting the current Markdown for ${esc(doc.output)}. ${doc.verificationDemo ? 'The findings were simulated.' : 'No automated verification was performed.'} This does not certify accuracy or source correspondence.${doc.imported && !doc.url ? ' The original source is unavailable.' : ''}`
+    ? `You are accepting the current Markdown for ${esc(doc.output)}. ${doc.verificationDemo ? 'Simulated findings · ' + findingCounts(doc).resolved + ' manually resolved, ' + findingCounts(doc).dismissed + ' dismissed.' : 'No automated verification was performed.'} This does not certify accuracy or source correspondence.${doc.imported && !doc.url ? ' The original source is unavailable.' : ''}`
     : dismiss
       ? esc(f.title) + ' · Record why this discrepancy can be set aside.'
       : '<p><strong>' +
@@ -390,6 +406,7 @@ document.addEventListener('click', (event) => {
         closeInspector();
         break;
       }
+      t.returning = false;
       t.open = true;
       rememberInspector(true);
       updateInspector();
@@ -409,6 +426,15 @@ document.addEventListener('click', (event) => {
     case 'heading':
       navigateHeading(+v);
       break;
+    case 'back-finding':
+      t.open = true;
+      t.returning = false;
+      render();
+      $('.tool-scroll').scrollTop = t.contextTop || 0;
+      focusAction('finding:' + t.selected);
+      $('.picked')?.scrollIntoView({ block: 'nearest' });
+      break;
+    case 'md-context':
     case 'context':
     case 'finding':
     case 'region':
@@ -472,3 +498,9 @@ document.addEventListener('keydown', (event) => {
     }
   }
 });
+
+function findingNavigation(f) {
+  const list = matchingFindings(D(), tool()),
+    i = list.indexOf(f);
+  return `<div class="finding-nav">${actionButton('Source', 'context:' + f.id)}${actionButton('Markdown', 'md-context:' + f.id, 'secondary', f.mapping.available ? '' : 'disabled')}${i > 0 ? ib('Previous finding', 'left', 'finding:' + list[i - 1].id) : ''}${i + 1 < list.length ? ib('Next finding', 'right', 'finding:' + list[i + 1].id) : ''}</div>`;
+}

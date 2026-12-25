@@ -385,3 +385,26 @@
     font-size: 22px;
   }
 }
+
+.restore-table {
+  width: 100%;
+  font-size: 12px;
+  border-collapse: collapse;
+  margin: 10px 0;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.restore-table th,
+.restore-table td {
+  padding: 4px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.restore-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.restore-table thead,
+.restore-table td:last-child {
+  color: var(--accent);
+}

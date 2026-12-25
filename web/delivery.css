@@ -364,3 +364,22 @@ button.tag:hover {
     padding: 16px;
   }
 }
+
+.copy-context {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  max-height: 180px;
+  overflow: auto;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.copy-context button,
+.keep-proposal {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.keep-proposal {
+  color: var(--accent);
+  font-size: 13px;
+}

@@ -215,3 +215,16 @@ function validateMappings(doc) {
     };
   }
 }
+
+function findingCounts(doc) {
+  if (!doc.verificationDemo) return null;
+  const counts = { open: 0, resolved: 0, dismissed: 0, 'needs-recheck': 0 };
+  for (const f of doc.findings) counts[f.status]++;
+  return { ...counts, attention: counts.open + counts['needs-recheck'] };
+}
+function continuation(run, documents, current) {
+  const { results, approved } = reviewBatch(run, documents);
+  const i = results.indexOf(current);
+  const order = i < 0 ? results : [...results.slice(i + 1), ...results.slice(0, i)];
+  return { eligible: results.length, approved, next: order.find((d) => !approvedNow(d)) };
+}

@@ -22,7 +22,7 @@ const libraryUI = {
   scroll: 0,
   limit: 60,
 };
-const scopes = { active: 'All documents', archived: 'Archived', trash: 'Trash' };
+const scopes = { active: 'Active documents', archived: 'Archived', trash: 'Trash' };
 const sortLabels = {
   name: 'Original filename',
   output: 'Markdown filename',
@@ -79,6 +79,16 @@ function documentsPage() {
   ${libSelect('review', 'All review states', ['Not reviewed', 'In review', 'Reviewed', 'Approved', 'Changes since approval'])}
   ${libSelect('delivery', 'All delivery states', [...new Set(['Not synced', 'Synced', 'Unsynced changes', ...docs.map(deliveryLabel)])])}
   ${btn('Filters' + (extra ? ' · ' + extra : ''), 'filters', 'filter-library') + libButton('Clear all', 'clear-library', 'clear-library')}</div>
+  <div class="filter-chips">${filterChips(u, library)
+    .map(([key, label]) =>
+      actionButton(
+        esc(label) + I('close'),
+        'unfilter:' + key,
+        'secondary',
+        'aria-label="Remove ' + esc(label) + '"',
+      ),
+    )
+    .join('')}</div>
   <div class="library-line"><span id="library-count" role="status"></span><div><select aria-label="Sort by" data-field="sort">${Object.entries(
     sortLabels,
   )
@@ -104,12 +114,23 @@ const libDate = (value) =>
         year: 'numeric',
       })
     : 'Unknown';
+function excerptHTML(d, terms) {
+  return excerptParts(d.md, terms)
+    .map(([marked, text]) => (marked ? '<mark>' + esc(text) + '</mark>' : esc(text)))
+    .join('');
+}
+function selectionLabel(u) {
+  const { all, selected, total } = selectionExtent(u);
+  return all
+    ? 'All ' + total + ' matching documents selected'
+    : selected + ' of ' + total + ' matches selected';
+}
 function documentRow(d, hit) {
   const u = libraryUI,
     names = d.tagIds.map((id) => groupName('tags', id));
   return `<tr data-doc="${d.id}" class="${u.detail === d.id ? 'inspected' : ''} ${u.selection.has(d.id) ? 'chosen' : ''}">
   <td><input type="checkbox" aria-label="Select ${esc(d.output)}" data-select="${d.id}" ${u.selection.has(d.id) ? 'checked' : ''}></td>
-  <td><button class="doc-name" data-action="details:${d.id}" title="${esc(d.name + ' · ' + d.output)}">${glyph(d)}<span><strong>${esc(d.name)}</strong><small>${esc(d.output)}</small>${hit ? '<small class="matched">Markdown match</small>' : ''}</span></button></td>
+  <td><button class="doc-name" data-action="details:${d.id}" title="${esc(d.name + ' · ' + d.output)}">${glyph(d)}<span><strong>${esc(d.name)}</strong><small>${esc(d.output)}</small>${hit ? '<small class="matched">' + excerptHTML(d, hit) + '</small>' : ''}</span></button></td>
   <td class="col-group"><span title="${esc(groupName('collections', d.collectionId))}">${esc(groupName('collections', d.collectionId) || 'Uncollected')}</span>${names.length ? `<small title="${esc(names.join(', '))}">${esc(names[0])}${names.length > 1 ? ' +' + (names.length - 1) : ''}</small>` : ''}</td>
   <td class="col-revision">r${d.revision}</td>
   <td class="col-review">${reviewBadge(d)}</td>
@@ -125,7 +146,7 @@ function updateLibraryRows() {
   const focused = list.parentElement.contains(document.activeElement)
     ? document.activeElement
     : null;
-  const { rows, hits } = queryDocuments(library, docs, u, deliveryLabel);
+  const { rows, matchedTerms } = queryDocuments(library, docs, u, deliveryLabel);
   u.matches = rows.map((d) => d.id);
   const visible = new Set(u.matches);
   for (const id of u.selection) if (!visible.has(id)) u.selection.delete(id);
@@ -143,6 +164,8 @@ function updateLibraryRows() {
             ? 'No active documents'
             : 'Your document library is empty';
   $('#library-count').textContent =
+    selectionExtent(u).rendered +
+    ' shown · ' +
     rows.length +
     ' matching document' +
     (rows.length === 1 ? '' : 's') +
@@ -151,7 +174,7 @@ function updateLibraryRows() {
   list.innerHTML = rows.length
     ? `<table class="documents-table"><thead><tr><th><input type="checkbox" id="all-matching" aria-label="Select all ${rows.length} matching documents" title="Select all matching documents"></th><th>Document</th><th class="col-group">Collection / tags</th><th class="col-revision">Rev.</th><th class="col-review">Review</th><th class="col-status">Delivery</th><th class="col-date">Modified</th><th>Actions</th></tr></thead><tbody>${rows
         .slice(0, u.limit)
-        .map((d) => documentRow(d, hits.has(d.id)))
+        .map((d) => documentRow(d, matchedTerms.get(d.id)))
         .join(
           '',
         )}</tbody></table>${rows.length > u.limit ? libButton('Show more · ' + (rows.length - u.limit) + ' remaining', 'load-docs', 'secondary load-docs') : ''}`
@@ -181,7 +204,7 @@ function updateSelection() {
   }
   $('#bulk').innerHTML = !count
     ? ''
-    : `<strong role="status">${count} selected of ${u.matches.length} matching</strong>
+    : `<strong role="status">${selectionLabel(u)}</strong>
   ${u.scope === 'trash' ? libButton('Restore', 'restore-doc') + libButton('Delete permanently', 'delete-doc', 'secondary danger') : libButton('Move', 'move-doc') + libButton('Add tags', 'add-tags') + libButton('Remove tags', 'remove-tags') + libButton(u.scope === 'active' ? 'Archive' : 'Restore', u.scope === 'active' ? 'archive-doc' : 'restore-doc') + libButton('Move to Trash', 'trash-doc') + btn('Sync selected', 'upload', 'library-sync', 'primary')}${ib('Clear selection', 'close', 'clear-selection')}`;
 }
 function showMetadata(focus = false) {
@@ -349,7 +372,7 @@ function organizeDialog(trigger, action, items) {
   libraryDialog(
     trigger,
     label,
-    `<p>${count === 1 ? esc(items[0].output) : count + ' selected documents'}</p>${move ? `<label class="field">Collection<select id="move-target">${groupOptions(count === 1 ? items[0].collectionId : '')}</select></label>` : tagChoices(existing, options)}
+    `<p>${count === 1 ? esc(items[0].output) : selectionLabel(libraryUI)}</p>${move ? `<label class="field">Collection<select id="move-target">${groupOptions(count === 1 ? items[0].collectionId : '')}</select></label>` : tagChoices(existing, options)}
   ${add || move ? `<label class="field">Or create a ${move ? 'collection' : 'tag'}<input maxlength="80" id="new-group" placeholder="New name (optional)"></label>` : ''}`,
     label,
     () => {
@@ -378,7 +401,7 @@ function lifecycleDialog(trigger, action, items) {
   const block = (d) => ['trash', 'delete'].includes(action) && blockingRun(d, runs, delivery.runs);
   const allowed = items.filter((d) => !block(d)),
     blocked = items.filter(block);
-  const name = items.length === 1 ? esc(items[0].output) : items.length + ' selected documents';
+  const name = items.length === 1 ? esc(items[0].output) : selectionLabel(libraryUI);
   const reason = {
     archive: 'Archived documents remain available for review and synchronization.',
     restore:
@@ -553,6 +576,12 @@ document.addEventListener('click', (e) => {
       u.selection.clear();
       updateLibraryRows();
       $('#all-matching')?.focus();
+      break;
+    case 'unfilter':
+      if (id === 'tags') u.tags = u.tags.filter((t) => t !== key);
+      else u[id] = '';
+      clearLibrarySelection();
+      libraryRender('filter-library');
       break;
     case 'clear-library':
       Object.assign(u, emptyFilters());

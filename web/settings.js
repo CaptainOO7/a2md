@@ -300,7 +300,7 @@ function deliverySettings() {
     )
   );
 }
-function statsMarkup(w) {
+function workspaceCounts(w) {
   const counts = [
     ['Active', w.docs.filter((d) => d.lifecycle === 'active').length],
     ['Archived', w.docs.filter((d) => d.lifecycle === 'archived').length],
@@ -312,6 +312,21 @@ function statsMarkup(w) {
     ['Conversion runs', w.runs.length],
     ['Delivery attempts', w.delivery.history.length],
   ];
+  return counts;
+}
+function restoreComparison(incoming) {
+  const before = workspaceCounts(workspaceData());
+  return `<table class="restore-table"><thead><tr><th>Workspace</th><th>Current</th><th>Incoming</th></tr></thead><tbody>${workspaceCounts(
+    incoming,
+  )
+    .map(
+      ([label, val], i) =>
+        `<tr><th scope="row">${label}</th><td>${before[i][1]}</td><td>${val}</td></tr>`,
+    )
+    .join('')}</tbody></table>`;
+}
+function statsMarkup(w) {
+  const counts = workspaceCounts(w);
   return `<dl class="storage-stats">${counts.map(([k, n]) => `<div><dt>${k}</dt><dd>${n}</dd></div>`).join('')}</dl>`;
 }
 function guardContent({ conversions, uploads: count, blocked } = workGuard(workspaceData())) {
@@ -687,10 +702,17 @@ function chooseBackup(b) {
       checkBackup(selected.size <= backupLimit, 'Backup exceeds 32 MiB.');
       const raw = await selected.text();
       if (!current()) return;
-      const backup = decodeBackup(raw);
-      preview.innerHTML = `<strong class="good">Validated · ${esc(selected.name)}</strong><p>${esc(stamp(backup.exportedAt))} · V${esc(backup.applicationVersion)} · Schema ${backup.schemaVersion}</p>${statsMarkup(backup.workspace)}<p class="changed">Full replacement removes records missing from this backup. Original bytes are excluded. Reselect source files when needed.</p>`;
+      const backup = decodeBackup(raw),
+        previewEpoch = stateEpoch;
+      preview.innerHTML = `<strong class="good">Validated · ${esc(selected.name)}</strong><p>${esc(stamp(backup.exportedAt))} · V${esc(backup.applicationVersion)} · Schema ${backup.schemaVersion}</p>${restoreComparison(backup.workspace)}<p class="changed">Equal counts do not imply identical records. Full replacement removes records absent from the backup. Original files require reselection.</p>`;
       next.disabled = false;
       next.onclick = () => {
+        if (current() && previewEpoch !== stateEpoch) {
+          next.disabled = true;
+          $('#manage-error').textContent = 'Workspace changed. Select the file again.';
+          file.value = '';
+          return;
+        }
         if (current()) confirmReplacement(b, backup, selected.name);
       };
     } catch (error) {

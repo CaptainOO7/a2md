@@ -48,8 +48,20 @@ function deliveryLabel(d) {
 }
 function tag(d) {
   const label = deliveryLabel(d),
-    file = currentCopy(d) || delivery.files.find((f) => f.docId === d.id);
-  const detail = file ? ' · ' + pathOf(file) + ' · r' + file.revision : '';
+    copies = copyContext(delivery, d);
+  const detail =
+    ' · Local r' +
+    d.revision +
+    (copies.length
+      ? copies
+          .map(
+            ({ file, current }) =>
+              ' · ' + pathOf(file) + ' · r' + file.revision + (current ? ' current' : ' older'),
+          )
+          .join('')
+      : d.legacySync
+        ? ' · Legacy unverified'
+        : ' · No delivered copies');
   return `<button class="tag ${label === 'Synced' ? '' : label === 'Synchronizing' ? 'busy' : 'unsynced'}" data-action="audit:${d.id}" title="Synchronization history${esc(detail)}" aria-label="${label} · Synchronization history${esc(detail)}">${I(label === 'Synced' ? 'check' : 'history')}${label}</button>`;
 }
 const deliveryTotal = (r) => r.jobs.filter((j) => !inFlight(j)).length + '/' + r.jobs.length;
@@ -320,7 +332,8 @@ function prepareDelivery(trigger, documents, batch = null, simulation = null) {
 function conflictDialog(trigger, run, j) {
   const s = j.snapshot,
     file = remoteAt(delivery, s),
-    version = j.target;
+    version = j.target,
+    proposal = uniqueCopyName(delivery, s);
   if (!file || file.version !== version) {
     uploads.checkConflict(run, j);
     return;
@@ -332,12 +345,21 @@ function conflictDialog(trigger, run, j) {
   <div class="target-path">${esc(pathOf(s))}</div>
   <div class="comparison"><div><small>Existing copy</small><strong>Revision ${file.revision}</strong>${bytes(file.size)} · ${stamp(file.delivered)}</div>
   <div><small>Incoming Markdown</small><strong>Revision ${s.revision}</strong>${bytes(new TextEncoder().encode(s.md).length)} · ${stamp(s.confirmed)}</div></div>
+  <div class="keep-proposal"><strong>Keep both · ${esc(proposal)}</strong><div class="target-path">${esc(pathOf({ ...s, filename: proposal }))}</div><p>Replace overwrites the existing simulated copy. Skip preserves it and continues without delivery.</p></div>
   <div class="dialog-actions">${actionButton('Skip this file', 'skip') + actionButton('Replace existing', 'replace') + actionButton('Keep both', 'keep', 'primary')}</div>`,
   );
   for (const choice of ['keep', 'replace', 'skip'])
     $('[data-action="' + choice + '"]').onclick = () => {
       closeDialog();
-      uploads.decide(run, j, version, choice);
+      if (uploads.decide(run, j, version, choice, proposal) === false) {
+        conflictDialog(trigger, run, j);
+        const notice = document.createElement('p');
+        notice.className = 'changed';
+        notice.setAttribute('role', 'alert');
+        notice.textContent = 'Filename changed. Confirm the updated path.';
+        $('.keep-proposal').prepend(notice);
+        return;
+      }
       if (j.status === 'conflict') toast('Target changed. Review the conflict again.');
       if (screen === 'deliveries') focusAction();
     };
@@ -443,6 +465,7 @@ function remotePage() {
   return `<div class="dispatch"><section><div class="ship-title"><h1>${log ? 'Synchronization history' : 'Cloud files'}</h1>${log ? btn('Cloud files', 'cloud', 'nav:cloud') : btn('Sync history', 'history', 'audit')}</div>
   <p>Simulated storage · ${log ? 'Individual attempts, newest first' : 'Read-only Markdown copies'} · Local to this browser</p>
   ${log ? historyTabs() : ''}${d ? `<div class="ship-controls">${reviewReference(d.id, 'Back to review')}<strong>${esc(d.output)}</strong>${btn('All documents', 'history', 'audit')}</div>` : ''}
+  ${d && usableDoc(d) ? copyList(d) : ''}
   <div class="ship-tools"><input id="remote-search" placeholder="Search Markdown files" aria-label="Search Markdown files" value="${esc(filter.q)}">
   <select id="remote-destination" aria-label="Filter destination">${option('', 'All destinations', filter.dest) + destinations(filter.dest)}</select>
   ${log ? `<select id="remote-outcome" aria-label="Filter outcome">${option('', 'All outcomes', filter.outcome) + ['succeeded', 'failed', 'skipped', 'canceled', 'interrupted'].map((k) => option(k, syncNames[k], filter.outcome)).join('')}</select>` : '<select id="remote-folder" aria-label="Filter folder">' + folderOptions(filter) + '</select>'}</div>
@@ -574,3 +597,8 @@ document.addEventListener('click', (e) => {
     }
   }
 });
+
+function copyList(d) {
+  const copies = copyContext(delivery, d);
+  return `<section class="copy-context"><strong>Delivered copies · Local revision ${d.revision}</strong>${copies.map(({ file, current }) => actionButton(esc(pathOf(file)) + ' · r' + file.revision + ' · ' + (current ? 'Current' : 'Older copy'), 'snapshot:' + file.id, 'remote-detail')).join('') || (d.legacySync ? 'Legacy synchronization unverified' : 'No delivered copies')}</section>`;
+}

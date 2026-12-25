@@ -263,7 +263,7 @@ module.exports = async (
     await click('restore-workspace');
     await loadFile(path);
     await ok(
-      '!$("#continue-restore").disabled&&document.querySelectorAll("#restore-preview dd").length===9',
+      '!$("#continue-restore").disabled&&document.querySelectorAll("#restore-preview tbody tr").length===9',
     );
   };
   const restoreConfirm = async () => {

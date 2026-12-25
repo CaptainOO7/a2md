@@ -577,3 +577,35 @@ button.erase:hover {
     min-height: 400px;
   }
 }
+
+.filter-chips:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  max-height: 90px;
+  overflow: auto;
+}
+.filter-chips .secondary {
+  color: var(--accent);
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  height: auto;
+}
+.filter-chips .icon {
+  width: 13px;
+  height: 13px;
+}
+.doc-name .matched {
+  color: var(--secondary);
+}
+.matched mark {
+  background: var(--active);
+  color: var(--text);
+  border-bottom: 1px solid var(--accent);
+}
+#bulk {
+  flex-wrap: wrap;
+}

@@ -440,6 +440,9 @@ function review() {
     libraryBack(d) +
     batchLink(d) +
     nextReviewLink(d) +
+    (compact.matches && tool().returning && !tool().open
+      ? btn('Back to finding', 'left', 'back-finding')
+      : '') +
     '</div>' +
     '</div><div class="review-body"><div class="workspace" id="workspace">' +
     panes
