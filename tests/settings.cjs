@@ -16,7 +16,13 @@ module.exports = async (
   const edit = async (text) => input('#editor', (await js('D().md')) + '\n\n' + text);
   const key = async (key, code) => {
     for (const type of ['keyDown', 'keyUp'])
-      await call('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code });
+      await call('Input.dispatchKeyEvent', {
+        type,
+        key,
+        code: key,
+        windowsVirtualKeyCode: code,
+        text: key === 'Enter' && type === 'keyDown' ? '\r' : '',
+      });
     await wait(70);
   };
   const until = async (expr) => {
@@ -197,7 +203,10 @@ module.exports = async (
     await ok('uploads.current.jobs[0].status==="conflict"');
     await click('skip');
     await section('about');
-    await capture('28-about');
+    await ok(
+      '$(".about-name").textContent.includes("V0.7.0 · UI prototype") && !$(".about-name").textContent.includes("Pending")',
+    );
+    await capture('41-about');
     await section('storage');
     await capture('08-storage');
     await js('$(".settings-scroll").scrollTop=5000;$("[data-action=clear-workspace]").focus()');
@@ -297,6 +306,9 @@ module.exports = async (
     ok('localStorage.getItem(storageKey)===before&&workspaceText(workspaceData())===inMemory');
   await click('clear-workspace');
   await capture('23-clear');
+  await ok('!$("[data-action=safeguard]").disabled');
+  await input('#clear-text', 'CLEAR WORKSPACE');
+  await ok('$("#commit-workspace").disabled');
   await press('#replace-ack');
   await input('#clear-text', 'clear workspace');
   await ok('$("#commit-workspace").disabled');
@@ -329,7 +341,12 @@ module.exports = async (
   await ok('$("#manage-error").textContent.includes("changed")');
   await escKey();
   const commit = async () => {
-    await js('$("#commit-workspace").click();true');
+    // A late save from the outgoing page must not overwrite the replacement.
+    await ok(`(()=>{
+      $("#commit-workspace").click();
+      const stored=localStorage.getItem(storageKey);
+      return replacing && save()===false && localStorage.getItem(storageKey)===stored;
+    })()`);
     await wait(450);
     await until('!!$(".main")&&!replacing');
   };
@@ -338,6 +355,7 @@ module.exports = async (
   await ok(
     'docs.length===0&&stage==="import"&&!delivery.files.length&&localStorage.getItem("unrelated")==="retained"',
   );
+  await ok('workspaceText(prefs)===workspaceText(preferences())');
   await click('nav:documents');
   await capture('25-empty-library');
   await open();
@@ -373,35 +391,140 @@ module.exports = async (
   await click('fixture:sample');
   await click('convert');
   await storage();
-  const blocked = async () => {
-    for (const action of ['export-workspace', 'restore-workspace', 'clear-workspace']) {
-      await click(action);
-      await ok(
-        '$("#ship-title").textContent==="Unfinished operations"&&!$("#commit-workspace")&&!$("#restore-file")',
+  const actions = ['export-workspace', 'restore-workspace', 'clear-workspace'];
+  const available = async (enabled) => {
+    await ok('screen==="settings" && sectionId==="storage" && !$("#modal").open');
+    for (const action of actions) {
+      const ref = `$('[data-action="${action}"]')`;
+      await ok(`${ref}.matches("button:${enabled ? 'enabled' : 'disabled'}")`);
+      if (enabled) continue;
+      // Native disabled controls reject focus, programmatic clicks and real pointer input.
+      const { x, y } = await js(
+        `(()=>{const b=${ref};b.focus();b.click();const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
       );
-      await escKey();
+      await ok(`document.activeElement!==${ref} && getComputedStyle(${ref}).opacity<1`);
+      for (const type of ['mousePressed', 'mouseReleased'])
+        await call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+      await ok('!$("#modal").open && !$("#pref-feedback").textContent.includes("Export prepared")');
     }
+    await ok('$("[data-action=reset-prefs]").matches(":enabled")');
+    await ok(
+      `$(".settings-content").textContent.includes("Export, restore and clear are paused")===${!enabled}`,
+    );
   };
-  await capture('18-converting');
-  await blocked();
-  await js('scheduler.cancel(scheduler.current);true');
+  const focusRun = async (action) => {
+    const ref = `$('.settings-content [data-action^="${action}:"]')`;
+    await js(`${ref}.focus()`);
+    await ok(`document.activeElement===${ref} && !${ref}.disabled`);
+  };
+  const guardShot = async (name) => {
+    // Scroll past the Back link to include the warning and the entire danger zone.
+    await js('$(".settings-scroll").scrollTop=66');
+    await ok('$("[data-action=clear-workspace]").getBoundingClientRect().bottom<innerHeight-26');
+    await capture(name);
+    await available(false);
+  };
+  await ok('$(".settings-content").textContent.includes("1 unfinished conversion")');
+  await focusRun('visit');
+  await guardShot('37-conversion-guard');
+  await focusRun('visit');
+  await key('Tab', 9);
+  await ok('document.activeElement.dataset.action==="reset-prefs"');
+  await focusRun('visit');
+  await key('Enter', 13);
+  await ok('lookingAt(scheduler.current)');
+  await storage();
+  await focusRun('visit');
+  await until('!scheduler.current');
+  await ok(
+    'runs[0].items[0].status==="converted"&&document.activeElement.dataset.action==="export-workspace"',
+  );
+  await available(true);
   await click('dismissnotice');
+
   await setClock();
   await js(
-    'uploads.start(docs.slice(0,2).map(d=>captureDelivery(d,"workspace","/Projects/",true)));true',
+    'uploads.start(docs.slice(1,3).map(d=>captureDelivery(d,"workspace","/Projects/",true)));true',
   );
-  await ok('workGuard(workspaceData()).uploads===2');
-  await capture('19-delivering');
-  await blocked();
-  await js('uploads.cancel(uploads.current)');
+  await advance(6);
+  await ok(
+    'workGuard(workspaceData()).uploads===2 && $(".settings-content").textContent.includes("2 unfinished deliveries")',
+  );
+  await guardShot('38-delivery-guard');
+  await focusRun('delivery');
+  await key('Enter', 13);
+  await ok('screen==="deliveries" && viewedDelivery===uploads.current');
+  await storage();
+  await advance(14);
+  await ok('uploads.current.jobs[0].status==="succeeded"');
+  await available(false);
+  await focusRun('delivery');
+  await advance();
+  await available(true);
+  await ok('delivery.runs[0].jobs.every(j=>j.status==="succeeded")');
+
+  const conflict = () =>
+    js('uploads.start([captureDelivery(docs[1],"workspace","/Documents/",true)]);true');
+  const skip = () =>
+    js('(()=>{const r=uploads.current,j=r.jobs[0];uploads.decide(r,j,j.target,"skip")})()');
   await restoreConfirm();
-  await js('uploads.start([captureDelivery(docs[0],"workspace","/Documents/",true)]);true');
+  await conflict();
   await press('#commit-workspace');
+  await ok(
+    '$("#ship-title").textContent==="Unfinished operations" && uploads.current.jobs[0].status==="conflict"',
+  );
+  await escKey();
+  await ok('$(".settings-content").textContent.includes("filename conflict")');
+  await guardShot('39-conflict-guard');
+  await focusRun('delivery');
+  await skip();
+  await available(true);
+  await ok('document.activeElement.dataset.action==="export-workspace"');
+  await js('$(".settings-scroll").scrollTop=0');
+  await capture('40-available');
+  const point = await js(`(()=>{
+    const r=$('[data-action=restore-workspace]').getBoundingClientRect();
+    return {x:r.x+r.width/2,y:r.y+r.height/2};
+  })()`);
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await call('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  await ok('!!$("#restore-file")');
+  await escKey();
+  await js('$("[data-action=export-workspace]").focus()');
+  await key('Tab', 9);
+  await ok('document.activeElement.dataset.action==="restore-workspace"');
+  await key('Enter', 13);
+  await ok('!!$("#restore-file")');
+  await escKey();
+
+  await clearConfirm();
+  await conflict();
+  await press('#commit-workspace');
+  await ok(
+    '$("#ship-title").textContent==="Unfinished operations" && docs.length===18 && !replacing',
+  );
+  await escKey();
+  await js('downloadBackup($("[data-action=export-workspace]"));true');
   await ok('$("#ship-title").textContent==="Unfinished operations"');
   await escKey();
-  await capture('20-conflict');
-  await blocked();
-  await js('uploads.cancel(uploads.current)');
+  assert.equal(fs.readdirSync(dir).filter((x) => x.startsWith('a2md-workspace-backup-')).length, 1);
+  await js(
+    'scheduler.start([prepared({name:"Extra.pdf",output:"Extra.md",size:"Sample",pages:2,type:"PDF"})]);true',
+  );
+  await ok('workGuard(workspaceData()).conversions===1 && workGuard(workspaceData()).uploads===1');
+  await available(false);
+  await focusRun('visit');
+  await focusRun('delivery');
+  await skip();
+  await ok('!!scheduler.current && !uploads.current');
+  await available(false);
+  await until('!scheduler.current');
+  await available(true);
+  await click('dismissnotice');
+  console.log(
+    'PASS native guard, pointer, Tab and Enter, concurrent runs, direct invocation, stale restore and clear, automatic recovery',
+  );
+
   await restorePreview();
   await escKey();
   await js('Storage.prototype.setItem=()=>{throw Error("quota")}');

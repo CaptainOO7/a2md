@@ -314,8 +314,7 @@ function statsMarkup(w) {
   ];
   return `<dl class="storage-stats">${counts.map(([k, n]) => `<div><dt>${k}</dt><dd>${n}</dd></div>`).join('')}</dl>`;
 }
-function guardContent() {
-  const { conversions, uploads: count, blocked } = workGuard(workspaceData());
+function guardContent({ conversions, uploads: count, blocked } = workGuard(workspaceData())) {
   if (!blocked) return '';
   return noteBox(
     `<strong>Export, restore and clear are paused</strong><p>${conversions} unfinished conversion items · ${count} unfinished deliveries. Finish or cancel the work first.${uploads.current?.jobs.some((j) => j.status === 'conflict') ? ' A filename conflict needs your decision.' : ''}</p>${conversions ? settingsButton('Open conversion', 'visit:' + scheduler.current.id) : ''} ${count ? settingsButton('Open delivery', 'delivery:' + uploads.current.id) : ''}`,
@@ -324,8 +323,11 @@ function guardContent() {
 }
 function storageSettings() {
   const w = workspaceData();
+  const guard = workGuard(w);
+  const managementButton = (label, action, style = 'secondary') =>
+    actionButton(label, action, style, guard.blocked ? 'type="button" disabled' : 'type="button"');
   return (
-    guardContent() +
+    guardContent(guard) +
     sectionBody(
       'Browser storage',
       settingRow(
@@ -342,12 +344,12 @@ function storageSettings() {
       settingRow(
         'Export workspace',
         'Download readable JSON including document content, history and snapshots. Keep sensitive data private.',
-        settingsButton('Export workspace', 'export-workspace', 'primary'),
+        managementButton('Export workspace', 'export-workspace', 'primary'),
       ) +
         settingRow(
           'Restore workspace',
           'Validate a backup and preview it before full replacement.',
-          settingsButton('Restore workspace', 'restore-workspace'),
+          managementButton('Restore workspace', 'restore-workspace'),
         ),
     ) +
     sectionBody(
@@ -360,7 +362,7 @@ function storageSettings() {
         settingRow(
           'Clear workspace',
           'Remove local documents, history, simulated deliveries and preferences.',
-          settingsButton('Clear workspace', 'clear-workspace', 'secondary danger'),
+          managementButton('Clear workspace', 'clear-workspace', 'secondary danger'),
         ),
       'danger-group',
     )
@@ -372,7 +374,15 @@ function refreshManagement() {
       focus = document.activeElement.dataset.action;
     $('.settings-content').innerHTML = sectionId === 'storage' ? storageSettings() : toolSettings();
     $('.settings-scroll').scrollTop = top;
-    if (!$('#modal').open && focus) focusAction(focus);
+    if (!$('#modal').open && focus) {
+      // Header links share these action IDs and are themselves replaced on completion.
+      const content = $('.settings-content');
+      const control = content.querySelector('[data-action="' + CSS.escape(focus) + '"]:enabled');
+      if (control) control.focus({ preventScroll: true });
+      else if (focus.startsWith('visit:') || focus.startsWith('delivery:'))
+        content.querySelector('button:enabled')?.focus();
+      else focusAction(focus);
+    }
   }
 }
 function toolCandidates() {
@@ -435,7 +445,7 @@ function toolSettings() {
 }
 function aboutSettings() {
   return (
-    `<div class="about-name">${I('logo')}<div><strong>a2md</strong><p>V0.7.0 · UI prototype · Pending owner acceptance</p></div></div>` +
+    `<div class="about-name">${I('logo')}<div><strong>a2md</strong><p>V0.7.0 · UI prototype</p></div></div>` +
     sectionBody(
       'Document intelligence workspace',
       policyList([

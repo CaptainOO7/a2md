@@ -226,3 +226,42 @@ test('delivery arm is scoped, omitted from storage and consumed on cancel or fai
   drain();
   assert.equal(next.jobs[1].status, 'succeeded');
 });
+
+test('conversion and delivery eligibility reconcile independently before any snapshot or write', () => {
+  const w = fixture();
+  const item = w.runs[0].items[0];
+  const job = w.delivery.runs[0].jobs[0];
+  const settled = [item.status, job.status];
+  let snapshots = 0;
+  let writes = 0;
+  Object.defineProperty(w, 'toJSON', {
+    value() {
+      snapshots++;
+      return { ...this };
+    },
+  });
+  const checkBlocked = (conversions, uploads) => {
+    const guard = workGuard(w);
+    assert.equal(guard.conversions, conversions);
+    assert.equal(guard.uploads, uploads);
+    assert(guard.blocked);
+    assert.throws(() => encodeBackup(w), /unfinished/);
+    for (const candidate of [emptyWorkspace(), fixture()])
+      assert.throws(() => replaceWorkspace(w, candidate, 1, 1, () => writes++), /unfinished/);
+    assert.equal(writes, 0);
+    assert.equal(snapshots, 0);
+  };
+  item.status = 'queued';
+  checkBlocked(1, 0);
+  item.status = 'processing';
+  for (const state of ['queued', 'synchronizing', 'conflict']) {
+    job.status = state;
+    checkBlocked(1, 1);
+  }
+  item.status = settled[0];
+  checkBlocked(0, 1);
+  job.status = settled[1];
+  assert(!workGuard(w).blocked);
+  encodeBackup(w);
+  assert.equal(snapshots, 1);
+});
