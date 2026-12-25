@@ -130,7 +130,7 @@ function documentRow(d, hit) {
     names = d.tagIds.map((id) => groupName('tags', id));
   return `<tr data-doc="${d.id}" class="${u.detail === d.id ? 'inspected' : ''} ${u.selection.has(d.id) ? 'chosen' : ''}">
   <td><input type="checkbox" aria-label="Select ${esc(d.output)}" data-select="${d.id}" ${u.selection.has(d.id) ? 'checked' : ''}></td>
-  <td><button class="doc-name" data-action="details:${d.id}" title="${esc(d.name + ' · ' + d.output)}">${glyph(d)}<span><strong>${esc(d.name)}</strong><small>${esc(d.output)}</small>${d.lifecycle === 'trash' ? '<small>Restore to ' + (restorationTarget(d) === 'archived' ? 'Archived' : 'Active') + '</small>' : ''}${hit ? '<small class="matched">' + excerptHTML(d, hit) + '</small>' : ''}</span></button></td>
+  <td><button class="doc-name" aria-controls="metadata" aria-expanded="${u.detail === d.id}" data-action="details:${d.id}" title="${esc(d.name + ' · ' + d.output)}">${glyph(d)}<span><strong>${esc(d.name)}</strong><small>${esc(d.output)}</small>${d.lifecycle === 'trash' ? '<small>Restore to ' + (restorationTarget(d) === 'archived' ? 'Archived' : 'Active') + '</small>' : ''}${hit ? '<small class="matched">' + excerptHTML(d, hit) + '</small>' : ''}</span></button></td>
   <td class="col-group"><span title="${esc(groupName('collections', d.collectionId))}">${esc(groupName('collections', d.collectionId) || 'Uncollected')}</span>${names.length ? `<small title="${esc(names.join(', '))}">${esc(names[0])}${names.length > 1 ? ' +' + (names.length - 1) : ''}</small>` : ''}</td>
   <td class="col-revision">r${d.revision}</td>
   <td class="col-review">${reviewBadge(d)}</td>
@@ -172,13 +172,19 @@ function updateLibraryRows() {
     ' · ' +
     (u.desc ? 'Descending' : 'Ascending');
   list.innerHTML = rows.length
-    ? `<table class="documents-table"><thead><tr><th><input type="checkbox" id="all-matching" aria-label="Select all ${rows.length} matching documents" title="Select all matching documents"></th><th>Document</th><th class="col-group">Collection / tags</th><th class="col-revision">Rev.</th><th class="col-review">Review</th><th class="col-status">Delivery</th><th class="col-date">Modified</th><th>Actions</th></tr></thead><tbody>${rows
+    ? `<table class="documents-table"><thead><tr><th scope="col"><input type="checkbox" id="all-matching" aria-label="Select all ${rows.length} matching documents" title="Select all matching documents"></th><th scope="col">Document</th><th scope="col" class="col-group">Collection / tags</th><th scope="col" class="col-revision">Rev.</th><th scope="col" class="col-review">Review</th><th scope="col" class="col-status">Delivery</th><th scope="col" class="col-date">Modified</th><th scope="col">Actions</th></tr></thead><tbody>${rows
         .slice(0, u.limit)
         .map((d) => documentRow(d, matchedTerms.get(d.id)))
         .join(
           '',
         )}</tbody></table>${rows.length > u.limit ? libButton('Show more · ' + (rows.length - u.limit) + ' remaining', 'load-docs', 'secondary load-docs') : ''}`
     : `<div class="library-empty">${I('library')}<h2>${empty}</h2>${filtered || u.collection ? libButton('Clear filters', 'clear-library') : u.scope === 'active' ? btn('New document', 'plus', 'new', 'primary') : '<p>Documents you move here will appear in this view.</p>'}</div>`;
+  const column = { name: 2, output: 2, revision: 4, modifiedAt: 7 }[u.sort];
+  if (column)
+    $(`.documents-table th:nth-child(${column})`)?.setAttribute(
+      'aria-sort',
+      u.desc ? 'descending' : 'ascending',
+    );
   updateSelection();
   showMetadata();
   list.scrollTop = top;
@@ -212,6 +218,8 @@ function showMetadata(focus = false) {
     d = localBy(u.detail),
     panel = $('#metadata');
   panel.hidden = !d;
+  for (const button of document.querySelectorAll('.doc-name'))
+    button.setAttribute('aria-expanded', button.dataset.action === 'details:' + d?.id);
   if (!d) {
     panel.replaceChildren();
     return;

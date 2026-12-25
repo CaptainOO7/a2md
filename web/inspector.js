@@ -30,7 +30,7 @@ function reviewBadge(d) {
   return `<span class="review-badge ${style}" title="Markdown revision ${d.revision}">${label}</span>`;
 }
 function reviewActions(d) {
-  return `<div class="review-actions">${!reviewedNow(d) ? btn('Mark reviewed', 'check', 'mark-reviewed') : ''}${actionButton(I('panel') + 'Verify' + (d.verificationDemo ? ' · ' + findingCounts(d).attention : ''), 'inspect', 'secondary inspect-toggle', `aria-expanded="${toolsFor(d).open}" aria-controls="inspector" aria-label="Verify${d.verificationDemo ? ' · ' + findingCounts(d).open + ' open, ' + findingCounts(d)['needs-recheck'] + ' require reinspection' : ''}"`)}</div>`;
+  return `<div class="review-actions">${!reviewedNow(d) ? btn('Mark reviewed', 'check', 'mark-reviewed') : ''}${actionButton(I('panel') + 'Verify' + (d.verificationDemo ? ' · ' + findingCounts(d).attention + (findingCounts(d)['needs-recheck'] ? ' to check' : ' open') : ''), 'inspect', 'secondary inspect-toggle', `aria-expanded="${toolsFor(d).open}" aria-controls="inspector" aria-label="Verify${d.verificationDemo ? ' · ' + findingCounts(d).open + ' open, ' + findingCounts(d)['needs-recheck'] + ' require reinspection' : ''}"`)}</div>`;
 }
 function nextReviewLink(doc) {
   const run = findRun(doc.runId);
@@ -166,7 +166,7 @@ function markSection(line) {
 function refreshInspector(focus) {
   if (!$('#workspace')) return;
   $('.sub .review-badge').outerHTML = reviewBadge(D());
-  $('.review-links').innerHTML = libraryBack(D()) + batchLink(D()) + nextReviewLink(D());
+  $('.review-links').innerHTML = reviewLinks(D());
   $('.review-actions').outerHTML = reviewActions(D());
   updateInspector();
   paintMapping();

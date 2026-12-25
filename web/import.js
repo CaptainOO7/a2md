@@ -318,8 +318,7 @@ function sessionChanged(run, tick) {
   }
   if (stage === 'review' && screen === 'workspace') {
     const back = $('.batch-back');
-    if (back)
-      $('.review-links').innerHTML = libraryBack(D()) + batchLink(D()) + nextReviewLink(D());
+    if (back) $('.review-links').innerHTML = reviewLinks(D());
   }
   if (screen === 'documents') updateLibraryRows();
   if (!item) {

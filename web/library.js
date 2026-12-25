@@ -172,25 +172,27 @@ function excerptParts(md, terms) {
     .filter(([i]) => i >= 0)
     .sort((a, b) => a[0] - b[0] || b[1].length - a[1].length);
   if (!matches.length) return [];
-  const [i, t] = matches[0],
-    start = offset(i),
-    end = offset(i + t.length);
+  const start = offset(matches[0][0]);
   const before = Array.from(source.slice(Math.max(0, start - 22), start))
     .slice(-10)
     .join('');
-  const after = Array.from(source.slice(end, end + 110))
-    .slice(0, 50)
+  const tail = Array.from(source.slice(start, start + 128))
+    .slice(0, 60)
     .join('');
-  return [
-    [false, (start > before.length ? '…' : '') + before],
-    [
-      true,
-      Array.from(source.slice(start, Math.min(start + 100, end)))
-        .slice(0, 48)
-        .join(''),
-    ],
-    [false, after + (end + after.length < source.length ? '…' : '')],
-  ];
+  const stop = start + tail.length;
+  const parts = [[false, (start > before.length ? '…' : '') + before]];
+  let cursor = start;
+  for (const [index, term] of matches) {
+    const a = offset(index),
+      b = Math.min(stop, offset(index + term.length));
+    if (a >= stop) break;
+    if (a < cursor) continue;
+    if (a > cursor) parts.push([false, source.slice(cursor, a)]);
+    parts.push([true, source.slice(a, b)]);
+    cursor = b;
+  }
+  parts.push([false, source.slice(cursor, stop) + (stop < source.length ? '…' : '')]);
+  return parts;
 }
 
 function restorationTarget(d) {

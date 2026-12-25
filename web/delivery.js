@@ -151,6 +151,11 @@ function deliveryDialog(trigger, title, content, wide = false) {
   const m = $('#modal');
   m.innerHTML = `<div class="overlay"><section class="dialog ship-dialog ${wide ? 'wide' : ''}"><div class="ship-title"><h2 id="ship-title">${title}</h2>${ib('Close', 'close', 'closemodal')}</div>${content}</section></div>`;
   m.setAttribute('aria-labelledby', 'ship-title');
+  const description = m.querySelector('.ship-dialog > p');
+  if (description) {
+    description.id ||= 'ship-description';
+    m.setAttribute('aria-describedby', description.id);
+  } else m.removeAttribute('aria-describedby');
   m.showModal();
 }
 const option = (id, label, chosen) =>

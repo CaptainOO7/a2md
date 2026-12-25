@@ -261,7 +261,7 @@ function deliverySettings() {
           'folder',
           Object.fromEntries(target.folders.map((p) => [p, p])),
         ) +
-        `<form id="folder-form"><label for="new-folder">Create a folder in ${esc(target.name)}</label><div><input id="new-folder" placeholder="/Projects/Research/" required maxlength="512">${actionButton('Create and select', 'folder-submit', 'secondary', 'type="submit"')}</div><small id="folder-error" role="alert"></small></form>`,
+        `<form id="folder-form"><label for="new-folder">Create a folder in ${esc(target.name)}</label><div><input id="new-folder" aria-describedby="folder-error" placeholder="/Projects/Research/" required maxlength="512">${actionButton('Create and select', 'folder-submit', 'secondary', 'type="submit"')}</div><small id="folder-error" role="alert"></small></form>`,
     ) +
     sectionBody(
       'Simulated destinations',
@@ -568,7 +568,10 @@ document.addEventListener('change', (e) => {
   if (el.dataset.pref) updatePreference(el.dataset.pref, el.value);
 });
 document.addEventListener('input', (e) => {
-  if (e.target.id === 'new-folder') $('#folder-error').textContent = '';
+  if (e.target.id === 'new-folder') {
+    e.target.removeAttribute('aria-invalid');
+    $('#folder-error').textContent = '';
+  }
 });
 document.addEventListener('submit', (e) => {
   if (e.target.id !== 'folder-form') return;
@@ -576,6 +579,7 @@ document.addEventListener('submit', (e) => {
   const value = normalizeFolder($('#new-folder').value),
     target = destinationBy(prefs.destinationId);
   if (!value) {
+    $('#new-folder').setAttribute('aria-invalid', 'true');
     $('#folder-error').textContent =
       'Enter a valid folder path without . or .. segments or reserved characters.';
     return;
@@ -692,7 +696,7 @@ function chooseBackup(b) {
   managementDialog(
     b,
     'Restore workspace',
-    `<p>Select an a2md JSON backup. Validation runs locally before replacement. Only backup schema 1 is supported.</p><label class="field">Workspace backup · Maximum ${backupSizeLabel}<input type="file" id="restore-file" accept=".json,application/json"></label><div id="restore-preview" role="status"></div>`,
+    `<p>Select an a2md JSON backup. Validation runs locally before replacement. Only backup schema 1 is supported.</p><label class="field">Workspace backup · Maximum ${backupSizeLabel}<input type="file" id="restore-file" aria-describedby="manage-error" accept=".json,application/json"></label><div id="restore-preview" role="status"></div>`,
     '<button type="button" id="continue-restore" disabled class="primary">Review replacement</button>',
   );
   const file = $('#restore-file'),
@@ -704,6 +708,7 @@ function chooseBackup(b) {
     next.disabled = true;
     next.onclick = null;
     preview.replaceChildren();
+    file.removeAttribute('aria-invalid');
     $('#manage-error').textContent = '';
     if (!selected) return;
     const current = () => token === restoreToken && file.isConnected && file.files[0] === selected;
@@ -725,7 +730,10 @@ function chooseBackup(b) {
         if (current()) confirmReplacement(b, backup, selected.name);
       };
     } catch (error) {
-      if (current()) $('#manage-error').textContent = 'Validation failed. ' + error.message;
+      if (current()) {
+        file.setAttribute('aria-invalid', 'true');
+        $('#manage-error').textContent = 'Validation failed. ' + error.message;
+      }
     }
   };
   file.focus();

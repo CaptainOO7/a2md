@@ -1841,3 +1841,42 @@ button:disabled {
 .app:has(.flow:not(:has(#meter))) .status .icon {
   color: var(--muted);
 }
+
+@media (pointer: coarse) {
+  .finding-nav button,
+  .filter-chips button,
+  .library-actions button,
+  .settings-rail button {
+    min-height: 36px;
+  }
+}
+@media (max-width: 620px) {
+  .dialog-actions,
+  .review-links,
+  .library-line,
+  .library-filters,
+  .ship-tools {
+    flex-wrap: wrap;
+  }
+  .dialog,
+  .dialog-actions button,
+  .restore-table th,
+  .ship-dialog {
+    overflow-wrap: anywhere;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .dialog input:not([type='checkbox']),
+  .dialog select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .dialog-actions button {
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+  }
+  .header .avatar {
+    display: none;
+  }
+}

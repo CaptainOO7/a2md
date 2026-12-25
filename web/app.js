@@ -179,6 +179,8 @@ function pageLabel(d) {
     : d.pages + ' ' + (d.pages === 1 ? 'page' : 'pages');
 }
 function sidebar() {
+  const visible = docs.filter((d) => d.lifecycle === 'active').slice(0, 8);
+  const context = new Map(visible.map((d) => [d, recentContext(d, visible)]));
   return (
     '<aside class="sidebar ' +
     (collapsed ? 'collapsed' : '') +
@@ -214,25 +216,23 @@ function sidebar() {
     '</div>' +
     collectionLinks() +
     '<div><div class="section-label">Recent documents</div><div class="recents">' +
-    docs
-      .filter((d) => d.lifecycle === 'active')
-      .slice(0, 8)
+    visible
       .map(
         (d, i) =>
           '<button class="recent ' +
           (D()?.id === d.id && screen === 'workspace' && stage === 'review' ? 'active' : '') +
           '" aria-label="' +
-          esc([d.name, recentContext(d), deliveryLabel(d)].filter(Boolean).join(' · ')) +
+          esc([d.name, context.get(d), deliveryLabel(d)].filter(Boolean).join(' · ')) +
           '" data-action="open:' +
           d.id +
           '" title="' +
-          esc([d.name, recentContext(d)].filter(Boolean).join(' · ')) +
+          esc([d.name, context.get(d)].filter(Boolean).join(' · ')) +
           '">' +
           glyph(d) +
           '<span class="doc-details"><strong>' +
           esc(d.name) +
           '</strong><small>' +
-          esc(recentStatus(d)) +
+          esc(context.get(d) || deliveryLabel(d)) +
           '</small></span></button>',
       )
       .join('') +
@@ -294,16 +294,23 @@ function status() {
   const activeText = activityText(scheduler.current, uploads.current, storageFailed);
   return `<footer class="status"><div class="inline ${activeText ? 'working' : ''}">${I(storageFailed ? 'info' : activeText ? 'clock' : 'check')}<span>${esc(currentStatus())}</span></div><span>UTF-8 · Markdown</span></footer>`;
 }
-function recentContext(d) {
-  if (
-    !docs.some(
-      (x) => x !== d && x.lifecycle === 'active' && libraryKey(x.name) === libraryKey(d.name),
-    )
-  )
-    return '';
-  return d.output;
+function recentContext(d, visible = docs.filter((x) => x.lifecycle === 'active').slice(0, 8)) {
+  const same = visible.filter((x) => libraryKey(x.name) === libraryKey(d.name));
+  if (same.length < 2) return '';
+  const copies = same.filter((x) => libraryKey(x.output) === libraryKey(d.output));
+  return copies.length > 1 ? d.output + ' · Copy ' + (copies.indexOf(d) + 1) : d.output;
 }
 const recentStatus = (d) => recentContext(d) || deliveryLabel(d);
+function reviewLinks(d) {
+  return (
+    (compact.matches && tool().returning && !tool().open
+      ? btn('Back to finding', 'left', 'back-finding')
+      : '') +
+    libraryBack(d) +
+    batchLink(d) +
+    nextReviewLink(d)
+  );
+}
 // Remember native editor selection and scroll across workspace navigation.
 const editorPositions = new Map();
 function render() {
@@ -377,7 +384,9 @@ function showHint(b) {
   hint.textContent =
     b.dataset.action === 'explain'
       ? $('#disclosure').textContent
-      : b.getAttribute('aria-label') || b.title;
+      : b.matches('.recent')
+        ? b.title
+        : b.getAttribute('aria-label') || b.title;
   hint.hidden = false;
   hint.style.left = Math.max(6, Math.min(innerWidth - hint.offsetWidth - 6, rect.right + 6)) + 'px';
   hint.style.top = Math.min(innerHeight - hint.offsetHeight - 6, rect.bottom + 4) + 'px';
@@ -469,12 +478,7 @@ function review() {
       .join('') +
     '</div>' +
     '<div class="review-links">' +
-    libraryBack(d) +
-    batchLink(d) +
-    nextReviewLink(d) +
-    (compact.matches && tool().returning && !tool().open
-      ? btn('Back to finding', 'left', 'back-finding')
-      : '') +
+    reviewLinks(d) +
     '</div>' +
     '</div><div class="review-body"><div class="workspace" id="workspace">' +
     panes
