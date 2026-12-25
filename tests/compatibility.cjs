@@ -1,5 +1,5 @@
 // Invoke with the absolute path to the other browser's backup suite download.
-module.exports = async ({ js, click, fs, call, shot, open, wait, assert, intercept }) => {
+module.exports = async ({ js, click, fs, call, shot, size, open, wait, assert, intercept }) => {
   const file = process.argv[3];
   assert(require('node:path').isAbsolute(file), 'Supply an absolute fixture backup path');
   const backup = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -19,6 +19,17 @@ module.exports = async ({ js, click, fs, call, shot, open, wait, assert, interce
   await click('mode:three');
   assert(await js('document.querySelectorAll(".pane").length===3 && document.documentElement.scrollWidth===1920'));
   await shot('three-pane');
+  // Unknown seed timestamps tie on profile-specific IDs. Compare identical row order.
+  await size(390, 844);
+  await click('nav:documents');
+  await js(`(()=>{
+    const sort = $('[data-field="sort"]');
+    sort.value = 'name';
+    sort.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  assert(await js('libraryUI.sort==="name" && document.documentElement.scrollWidth===390'));
+  await shot('phone-sorted');
+  await size(1920, 1080);
   await click('settings');
   await click('section:storage');
   await click('restore-workspace');
