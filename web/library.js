@@ -67,7 +67,7 @@ function changeLifecycle(d, action, documents, lib, conversions, deliveries) {
     d.lifecycle = 'trash';
     d.trashedAt = time;
   } else if (action === 'restore' && d.lifecycle === 'trash') {
-    d.lifecycle = d.previousLifecycle === 'archived' ? 'archived' : 'active';
+    d.lifecycle = restorationTarget(d);
     delete d.previousLifecycle;
     delete d.trashedAt;
   } else if (action === 'delete' && d.lifecycle === 'trash') {
@@ -191,4 +191,8 @@ function excerptParts(md, terms) {
     ],
     [false, after + (end + after.length < source.length ? '…' : '')],
   ];
+}
+
+function restorationTarget(d) {
+  return d.lifecycle === 'trash' && d.previousLifecycle === 'archived' ? 'archived' : 'active';
 }

@@ -383,3 +383,21 @@ button.tag:hover {
   color: var(--accent);
   font-size: 13px;
 }
+
+.attempt-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.remote-row time {
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+.status .working .icon {
+  color: var(--cyan);
+}
+.status .inline {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

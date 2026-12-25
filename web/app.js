@@ -163,6 +163,7 @@ function save() {
     storageFailed = true;
   }
   $('#storage-warning').hidden = !storageFailed;
+  refreshStatus();
   return !storageFailed;
 }
 function toast(msg) {
@@ -221,17 +222,17 @@ function sidebar() {
           '<button class="recent ' +
           (D()?.id === d.id && screen === 'workspace' && stage === 'review' ? 'active' : '') +
           '" aria-label="' +
-          esc(d.name) +
+          esc([d.name, recentContext(d), deliveryLabel(d)].filter(Boolean).join(' · ')) +
           '" data-action="open:' +
           d.id +
           '" title="' +
-          esc(d.name) +
+          esc([d.name, recentContext(d)].filter(Boolean).join(' · ')) +
           '">' +
           glyph(d) +
           '<span class="doc-details"><strong>' +
           esc(d.name) +
           '</strong><small>' +
-          esc(deliveryLabel(d)) +
+          esc(recentStatus(d)) +
           '</small></span></button>',
       )
       .join('') +
@@ -257,21 +258,52 @@ function header() {
     'Prototype mode</button><span id="disclosure" hidden>Files stay in this browser. Conversion and cloud sync are simulated.</span><button class="avatar" data-action="settings" aria-label="Workspace settings">W</button></div></header>'
   );
 }
-function status() {
-  return (
-    '<footer class="status"><div class="inline">' +
-    I(stage === 'run' && running(selectedRun) ? 'clock' : stage === 'review' ? 'check' : 'info') +
-    '<span>' +
-    (screen !== 'workspace'
-      ? 'Workspace ready'
-      : stage === 'run'
-        ? outcome(selectedRun)
-        : stage === 'import'
-          ? 'Ready to import'
-          : 'Conversion complete') +
-    '</span></div><span>UTF-8 · Markdown</span></footer>'
-  );
+let lastOutcome = '',
+  outcomeTimer;
+function operationFinished(message) {
+  lastOutcome = message;
+  clearTimeout(outcomeTimer);
+  outcomeTimer = setTimeout(() => {
+    lastOutcome = '';
+    refreshStatus();
+  }, 6000);
 }
+function refreshStatus() {
+  const foot = $('.status');
+  if (!foot) return;
+  const value = currentStatus();
+  if (foot.textContent.includes(value)) return;
+  foot.outerHTML = status();
+}
+function currentStatus() {
+  const activeText = activityText(scheduler.current, uploads.current, storageFailed);
+  if (activeText) return activeText;
+  if (lastOutcome) return lastOutcome;
+  if (screen === 'deliveries' && viewedDelivery) {
+    const c = deliveryCounts(viewedDelivery);
+    return 'Delivery finished · ' + c.succeeded + ' synced · ' + c.failed + ' failed';
+  }
+  if (screen !== 'workspace') return 'Workspace ready';
+  return stage === 'run'
+    ? outcome(selectedRun)
+    : stage === 'import'
+      ? 'Ready to import'
+      : 'Conversion complete';
+}
+function status() {
+  const activeText = activityText(scheduler.current, uploads.current, storageFailed);
+  return `<footer class="status"><div class="inline ${activeText ? 'working' : ''}">${I(storageFailed ? 'info' : activeText ? 'clock' : 'check')}<span>${esc(currentStatus())}</span></div><span>UTF-8 · Markdown</span></footer>`;
+}
+function recentContext(d) {
+  if (
+    !docs.some(
+      (x) => x !== d && x.lifecycle === 'active' && libraryKey(x.name) === libraryKey(d.name),
+    )
+  )
+    return '';
+  return d.output;
+}
+const recentStatus = (d) => recentContext(d) || deliveryLabel(d);
 // Remember native editor selection and scroll across workspace navigation.
 const editorPositions = new Map();
 function render() {
@@ -860,7 +892,7 @@ function bindEditor(e) {
         (w) => (w.textContent = e.value.trim().split(/\s+/).filter(Boolean).length + ' words'),
       );
     const recent = $('.recent.active small');
-    if (recent) recent.textContent = deliveryLabel(D());
+    if (recent) recent.textContent = recentStatus(D());
     $('.status').outerHTML = status();
     const sync = $('[data-action="sync"]');
     sync.lastElementChild.textContent = sync.title = syncButton(D());

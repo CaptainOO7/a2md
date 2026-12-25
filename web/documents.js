@@ -130,7 +130,7 @@ function documentRow(d, hit) {
     names = d.tagIds.map((id) => groupName('tags', id));
   return `<tr data-doc="${d.id}" class="${u.detail === d.id ? 'inspected' : ''} ${u.selection.has(d.id) ? 'chosen' : ''}">
   <td><input type="checkbox" aria-label="Select ${esc(d.output)}" data-select="${d.id}" ${u.selection.has(d.id) ? 'checked' : ''}></td>
-  <td><button class="doc-name" data-action="details:${d.id}" title="${esc(d.name + ' · ' + d.output)}">${glyph(d)}<span><strong>${esc(d.name)}</strong><small>${esc(d.output)}</small>${hit ? '<small class="matched">' + excerptHTML(d, hit) + '</small>' : ''}</span></button></td>
+  <td><button class="doc-name" data-action="details:${d.id}" title="${esc(d.name + ' · ' + d.output)}">${glyph(d)}<span><strong>${esc(d.name)}</strong><small>${esc(d.output)}</small>${d.lifecycle === 'trash' ? '<small>Restore to ' + (restorationTarget(d) === 'archived' ? 'Archived' : 'Active') + '</small>' : ''}${hit ? '<small class="matched">' + excerptHTML(d, hit) + '</small>' : ''}</span></button></td>
   <td class="col-group"><span title="${esc(groupName('collections', d.collectionId))}">${esc(groupName('collections', d.collectionId) || 'Uncollected')}</span>${names.length ? `<small title="${esc(names.join(', '))}">${esc(names[0])}${names.length > 1 ? ' +' + (names.length - 1) : ''}</small>` : ''}</td>
   <td class="col-revision">r${d.revision}</td>
   <td class="col-review">${reviewBadge(d)}</td>
@@ -222,12 +222,12 @@ function showMetadata(focus = false) {
     `<div class="meta-pair"><span>${label}</span><strong>${esc(value)}</strong></div>`;
   const section = (label) => `<h3>${label}</h3>`;
   const scroll = focus ? 0 : panel.querySelector('.meta-scroll')?.scrollTop || 0;
-  panel.innerHTML = `<div class="ship-title"><strong>Document details</strong>${ib('Close details', 'close', 'close-details')}</div><div class="meta-scroll">
-  <div class="meta-name">${glyph(d)}<div><strong>${esc(d.name)}</strong><small>${esc(d.output)}</small></div></div>
+  panel.innerHTML = `<div class="ship-title"><strong>Document details</strong>${ib('Close details', 'close', 'close-details')}</div><div class="meta-name">${glyph(d)}<div><strong title="${esc(d.name)}">${esc(d.name)}</strong><small title="${esc(d.output)}">${esc(d.output)}</small></div></div>
+ <div class="meta-scroll">
   ${live ? `<div class="library-actions">${btn('Open', 'file', 'open:' + d.id, 'primary') + btn('Sync', 'upload', 'library-sync:' + d.id) + ib('More actions', 'more', 'doc-menu:' + d.id)}</div>` : '<p>Restore this document from Trash to edit or synchronize it.</p>'}
   ${section('Organization') + info('Lifecycle', d.lifecycle === 'active' ? 'Active' : scopes[d.lifecycle])}
   ${d.archivedAt ? info('Archived', stamp(d.archivedAt)) : ''}
-  ${d.trashedAt ? info('Trashed', stamp(d.trashedAt)) : ''}
+  ${d.trashedAt ? info('Trashed', stamp(d.trashedAt)) + info('Restore to', restorationTarget(d) === 'archived' ? 'Archived' : 'Active') : ''}
   ${live ? `<label>Collection<select id="meta-collection">${groupOptions(d.collectionId || '')}</select></label>` : info('Collection', groupName('collections', d.collectionId) || 'Uncollected')}
   <div class="tag-chips">${d.tagIds.map((id) => `<span>${esc(groupName('tags', id))}${live ? ib('Remove ' + groupName('tags', id), 'close', 'untag:' + id) : ''}</span>`).join('')}${live ? libButton('+ Add tags', 'add-tags:' + d.id, 'clear-library') : ''}</div>
   ${section('Source and revision') + info('Source', d.type + ' · ' + d.size) + info('Availability', sourceState(d))}
@@ -402,10 +402,15 @@ function lifecycleDialog(trigger, action, items) {
   const allowed = items.filter((d) => !block(d)),
     blocked = items.filter(block);
   const name = items.length === 1 ? esc(items[0].output) : selectionLabel(libraryUI);
+  const archived = items.filter((d) => restorationTarget(d) === 'archived').length;
   const reason = {
     archive: 'Archived documents remain available for review and synchronization.',
-    restore:
-      'Documents return to their previous scope. Archived documents outside Trash return to Active.',
+    restore: [
+      archived < items.length ? 'Restore to Active · ' + (items.length - archived) : '',
+      archived ? 'Restore to Archived · ' + archived : '',
+    ]
+      .filter(Boolean)
+      .join(' / '),
     trash: 'Restore from Trash before editing or synchronizing. Delivered copies are retained.',
     delete:
       'This permanently removes the editable local document and its library metadata. Restoration is impossible. Simulated remote copies, operation history and delivery snapshots remain. This does not erase historical content.',

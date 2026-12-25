@@ -113,7 +113,7 @@ function generalSettings() {
         settingRow(
           'Appearance',
           'The prototype uses a dark graphite palette.',
-          '<span class="theme-swatch">Dark</span>',
+          '<span class="pref-value">Dark</span>',
         ) +
         settingRow(
           'Motion',
@@ -358,7 +358,7 @@ function storageSettings() {
       'Workspace backup',
       settingRow(
         'Export workspace',
-        'Download readable JSON including document content, history and snapshots. Keep sensitive data private.',
+        'Readable JSON includes sensitive content and snapshots. <a href="https://github.com/CaptainOO7/a2md/blob/main/docs/settings-application-management-design.md#data-and-portable-backups" rel="noopener noreferrer" target="_blank">Backup format and limits ↗</a>',
         managementButton('Export workspace', 'export-workspace', 'primary'),
       ) +
         settingRow(
@@ -460,7 +460,7 @@ function toolSettings() {
 }
 function aboutSettings() {
   return (
-    `<div class="about-name">${I('logo')}<div><strong>a2md</strong><p>V0.7.0 · UI prototype</p></div></div>` +
+    `<div class="about-name">${I('logo')}<div><strong>a2md</strong><p>V0.8.0 · UI prototype · Pending owner acceptance</p></div></div>` +
     sectionBody(
       'Document intelligence workspace',
       policyList([
@@ -523,9 +523,19 @@ function settingsRefresh(focus, message) {
   if (focus) $(focus)?.focus({ preventScroll: true });
   if (message) {
     const feedback = $('#pref-feedback');
-    feedback.textContent = storageFailed ? 'Save failed · Changes in memory only' : message;
+    const row = $(focus)?.closest('.pref-row');
+    if (row) row.firstElementChild.append(feedback);
+    feedback.textContent = storageFailed ? 'Save failed · Previous preferences retained' : message;
+    announce(feedback.textContent);
     feedback.classList.add(storageFailed ? 'bad' : 'good');
   }
+}
+function applyPreferences(next, resetSidebar = false) {
+  const previous = prefs;
+  prefs = preferences(next, delivery.destinations);
+  if (!save()) prefs = previous;
+  sidebarChoice = prefs.sidebarChoice;
+  if (resetSidebar) collapsed = sidebarChoice[widthClass()] ?? narrowNav.matches;
 }
 function updatePreference(key, value) {
   const next = { ...prefs, sidebarChoice: { ...sidebarChoice } };
@@ -545,10 +555,7 @@ function updatePreference(key, value) {
     next[key] = value === 'true';
   } else if (preferenceChoices[key]?.includes(value)) next[key] = value;
   else return;
-  prefs = preferences(next, delivery.destinations);
-  sidebarChoice = prefs.sidebarChoice;
-  if (key === 'sidebar') collapsed = sidebarChoice[widthClass()] ?? narrowNav.matches;
-  save();
+  applyPreferences(next, key === 'sidebar');
   settingsRefresh('[data-pref="' + key + '"]', 'Saved locally');
 }
 document.addEventListener('change', (e) => {
@@ -575,8 +582,8 @@ document.addEventListener('submit', (e) => {
   }
   const existing = target.folders.find((p) => folderKey(p) === folderKey(value));
   if (!existing) target.folders.push(value);
-  prefs.folder = existing || value;
-  save();
+  applyPreferences({ ...prefs, folder: existing || value });
+  if (storageFailed && !existing) target.folders.pop();
   settingsRefresh(
     '[data-pref="folder"]',
     existing ? 'Existing folder selected' : 'Folder saved locally',
@@ -608,12 +615,14 @@ function downloadBackup(b) {
   try {
     const raw = encodeBackup(workspaceData());
     const a = document.createElement('a');
-    a.download = 'a2md-workspace-backup-' + JSON.parse(raw).exportedAt.slice(0, 10) + '.json';
+    const meta = exportMetadata(raw);
+    a.download = 'a2md-workspace-backup-' + meta.at.slice(0, 10) + '.json';
     a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     const status = $('#backup-feedback') || $('#pref-feedback');
-    status.textContent = 'Export prepared · Check your downloads';
+    status.textContent =
+      'Export prepared · ' + stamp(meta.at) + ' · ' + meta.size.toLocaleString() + ' bytes';
     announce(status.textContent);
   } catch (error) {
     const status = $('#manage-error') || $('#pref-feedback');
@@ -637,15 +646,15 @@ function confirmReplacement(b, backup, filename) {
       ? '<p>Remove all local documents, collections, tags, review decisions, history, snapshots and simulated Cloud files. Preferences return to defaults.</p>' +
         statsMarkup(workspaceData()) +
         '<p>This is not secure erasure. Other browser data is unaffected.</p>'
-      : '<p>Replace all local documents, history, preferences and simulated Cloud files with <strong>' +
+      : '<p class="replace-warning">Replace all local documents, history, preferences and simulated Cloud files with <strong>' +
         esc(filename) +
-        '</strong>. Records absent from the backup will be removed. Original files may need reselection.</p>') +
+        '</strong>. Records absent from the backup will be removed. Original files are excluded. Export the current workspace first if you need a copy.</p>') +
       managementSafeguard() +
       `<label class="replace-ack"><input id="replace-ack" type="checkbox">I understand that ${clear ? 'the current workspace will be cleared' : 'the backup will replace this workspace'} and I may lose data.</label>` +
       (clear
         ? '<label class="field">Type CLEAR WORKSPACE to confirm<input id="clear-text" autocomplete="off" spellcheck="false"></label>'
         : ''),
-    `<button type="button" class="${clear ? 'erase' : 'primary'}" disabled id="commit-workspace">${text}</button>`,
+    `<button type="button" class="erase" disabled id="commit-workspace">${text}</button>`,
   );
   const button = $('#commit-workspace'),
     ack = $('#replace-ack'),
@@ -683,7 +692,7 @@ function chooseBackup(b) {
   managementDialog(
     b,
     'Restore workspace',
-    `<p>Select an a2md JSON backup. Validation runs locally before replacement. Only backup schema 1 is supported.</p><label class="field">Workspace backup<input type="file" id="restore-file" accept=".json,application/json"></label><div id="restore-preview" role="status"></div>`,
+    `<p>Select an a2md JSON backup. Validation runs locally before replacement. Only backup schema 1 is supported.</p><label class="field">Workspace backup · Maximum ${backupSizeLabel}<input type="file" id="restore-file" accept=".json,application/json"></label><div id="restore-preview" role="status"></div>`,
     '<button type="button" id="continue-restore" disabled class="primary">Review replacement</button>',
   );
   const file = $('#restore-file'),
@@ -699,7 +708,7 @@ function chooseBackup(b) {
     if (!selected) return;
     const current = () => token === restoreToken && file.isConnected && file.files[0] === selected;
     try {
-      checkBackup(selected.size <= backupLimit, 'Backup exceeds 32 MiB.');
+      checkBackup(selected.size <= backupLimit, 'Backup exceeds ' + backupSizeLabel + '.');
       const raw = await selected.text();
       if (!current()) return;
       const backup = decodeBackup(raw),
@@ -754,10 +763,7 @@ document.addEventListener('click', (e) => {
       );
       $('#reset-confirm').onclick = () => {
         closeDialog();
-        prefs = preferences();
-        sidebarChoice = prefs.sidebarChoice;
-        collapsed = narrowNav.matches;
-        save();
+        applyPreferences(preferences(), true);
         settingsRefresh('[data-action=reset-prefs]', 'Defaults saved locally');
       };
       break;

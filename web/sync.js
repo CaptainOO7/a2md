@@ -277,3 +277,35 @@ class DeliveryQueue {
     finishDelivery(this.store, run, j, 'succeeded');
   }
 }
+
+function deliveryCounts(run) {
+  const counts = {
+    queued: 0,
+    synchronizing: 0,
+    succeeded: 0,
+    failed: 0,
+    skipped: 0,
+    canceled: 0,
+    interrupted: 0,
+    conflict: 0,
+  };
+  for (const j of run.jobs) counts[j.status]++;
+  return counts;
+}
+function activityText(conversion, deliveryRun, storageError) {
+  const parts = [];
+  if (storageError) parts.push('Storage unavailable');
+  if (deliveryRun) {
+    const c = deliveryCounts(deliveryRun);
+    if (c.conflict) parts.push('Delivery conflict');
+    if (c.synchronizing) parts.push(c.synchronizing + ' uploading');
+    if (c.queued) parts.push(c.queued + ' waiting to upload');
+  }
+  if (conversion) {
+    const processing = conversion.items.filter((i) => i.status === 'processing').length;
+    const queued = conversion.items.filter((i) => i.status === 'queued').length;
+    if (processing) parts.push(processing + ' converting');
+    if (queued) parts.push(queued + ' waiting to convert');
+  }
+  return parts.join(' · ');
+}

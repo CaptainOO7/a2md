@@ -408,3 +408,23 @@
 .restore-table td:last-child {
   color: var(--accent);
 }
+
+.pref-row a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pref-row #pref-feedback {
+  display: block;
+  font-size: 12px;
+  margin-top: 5px;
+}
+.replace-warning {
+  border-left: 3px solid var(--warning);
+  padding: 10px 14px;
+  background: var(--up);
+  overflow-wrap: anywhere;
+}
+.dialog .replace-warning strong {
+  color: var(--warning);
+}

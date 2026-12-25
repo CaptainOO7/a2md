@@ -272,6 +272,15 @@ function sessionChanged(run, tick) {
     if (lookingAt(run)) paintProgress(item);
     return;
   }
+  if (!item)
+    operationFinished(
+      outcome(run) +
+        ' · ' +
+        totals(run).converted +
+        ' converted · ' +
+        totals(run).failed +
+        ' failed',
+    );
   save();
   const n = totals(run);
   const single = n.total === 1;

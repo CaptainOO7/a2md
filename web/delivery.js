@@ -7,7 +7,7 @@ const localBy = (id) => docs.find((x) => x.id === id);
 const deliveryBy = (id) => delivery.runs.find((x) => x.id === id);
 const currentCopy = (d) => delivery.files.find((f) => matchesCopy(f, d));
 const stamp = (value) =>
-  new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 const bytes = (n) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB');
 const pathOf = (f) => destinationBy(f.destination).name + ' · ' + f.folder + f.filename;
 let viewedDelivery, historyDoc;
@@ -102,6 +102,10 @@ function deliveryChanged(run, tick) {
     }
     return;
   }
+  if (!deliveryBusy(run)) {
+    const c = deliveryCounts(run);
+    operationFinished('Delivery finished · ' + c.succeeded + ' synced · ' + c.failed + ' failed');
+  }
   save();
   $('#delivery-link').innerHTML = deliveryLink();
   const activeTag = $('.main-head .tag');
@@ -114,7 +118,7 @@ function deliveryChanged(run, tick) {
     b.setAttribute('aria-label', b.title);
   }
   for (const b of document.querySelectorAll('.recent'))
-    b.querySelector('small').textContent = deliveryLabel(localBy(b.dataset.action.slice(5)));
+    b.querySelector('small').textContent = recentStatus(localBy(b.dataset.action.slice(5)));
   if (here) {
     const old = document.activeElement.dataset.action,
       top = $('.dispatch').scrollTop;
@@ -406,8 +410,7 @@ function retryDialog(trigger, r, id) {
 function deliveryPage() {
   const r = viewedDelivery,
     busy = deliveryBusy(r),
-    counts = {};
-  for (const j of r.jobs) counts[j.status] = (counts[j.status] || 0) + 1;
+    counts = deliveryCounts(r);
   const title = counts.conflict
     ? 'Synchronization paused'
     : busy
@@ -438,14 +441,23 @@ function deliveryPage() {
     <div class="${statusTone(j.status)}">${syncNames[j.status]}${decision ? `<small>${decision}</small>` : ''}${j.status === 'synchronizing' ? ` <span id="upload-value">${j.percent}%</span><progress id="upload-meter" aria-label="Simulated delivery progress" max="100" value="${j.percent}"></progress>` : ''}</div>
     <div class="ship-controls">${actions}</div></li>`;
   };
-  const keys = ['succeeded', 'failed', 'queued', 'conflict', 'skipped', 'canceled', 'interrupted'];
+  const keys = [
+    'succeeded',
+    'synchronizing',
+    'failed',
+    'queued',
+    'conflict',
+    'skipped',
+    'canceled',
+    'interrupted',
+  ];
   return `<div class="dispatch"><section><div class="ship-title"><h1>${title}</h1><strong>${deliveryTotal(r)} finished</strong></div>
   <p>Simulated Markdown delivery · ${esc(destinationBy(r.jobs[0].snapshot.destination).name)} · ${stamp(r.created)}</p>
   <div class="ship-counts">${keys
-    .filter((k, i) => counts[k] || i < 4)
+    .filter((k, i) => counts[k] || i < 5)
     .map(
       (k) =>
-        `<span class="${counts[k] ? statusTone(k) : ''}"><b>${counts[k] || 0}</b> ${{ conflict: 'Conflicts', failed: 'Failed' }[k] || syncNames[k]}</span>`,
+        `<span class="${counts[k] ? statusTone(k) : ''}"><b>${counts[k] || 0}</b> ${{ synchronizing: 'Uploading', conflict: 'Conflicts', failed: 'Failed' }[k] || syncNames[k]}</span>`,
     )
     .join('')}</div>
   ${counts.interrupted ? '<p class="changed">The page closed before delivery finished. Retry saved revisions or cancel them.</p>' : ''}
@@ -502,11 +514,11 @@ function recordRows() {
     .map((x) => {
       const d = localBy(x.docId);
       const extra = log
-        ? `${stamp(x.started)} → ${stamp(x.ended)}${x.decision ? ' · ' + { keep: 'Keep both', replace: 'Replace existing', skip: 'Skip' }[x.decision] : ''}`
+        ? `Attempt · <time datetime="${esc(x.started)}">${stamp(x.started)}</time> · ended <time datetime="${esc(x.ended)}">${stamp(x.ended)}</time>${x.decision ? ' · ' + { keep: 'Keep both', replace: 'Replace existing', skip: 'Skip' }[x.decision] : ''}`
         : stamp(x.delivered) + ' · ' + bytes(x.size);
       return `<li class="ship-row remote-row">${I('file')}<div><strong>${esc(x.filename)}</strong><small>Revision ${x.revision} · ${esc(x.review)}${log && x.acknowledged ? ' · Warning acknowledged' : ''}</small><small>${extra}</small></div>
     <div>${esc(destinationBy(x.destination).name)}<small>${esc(x.folder)}</small></div>
-    <div class="${log ? statusTone(x.outcome) : usableDoc(d) && matchesCopy(x, d) ? 'good' : 'changed'}">${log ? syncNames[x.outcome] : !usableDoc(d) ? 'Delivered r' + x.revision : matchesCopy(x, d) ? 'Current' : 'Older copy · local r' + d.revision}</div>
+    <div class="${log ? statusTone(x.outcome) : usableDoc(d) && matchesCopy(x, d) ? 'good' : 'changed'}">${log ? '<span class="attempt-outcome">' + I({ succeeded: 'check', failed: 'info', skipped: 'right', canceled: 'close', interrupted: 'clock' }[x.outcome]) + syncNames[x.outcome] + '</span>' : !usableDoc(d) ? 'Delivered r' + x.revision : matchesCopy(x, d) ? 'Current' : 'Older copy · local r' + d.revision}</div>
     <div class="ship-controls">${log ? btn('Run', 'history', 'delivery:' + x.runId) : btn('Inspect', 'eye', 'snapshot:' + x.id)}${reviewReference(x.docId)}</div></li>`;
     })
     .join('');
