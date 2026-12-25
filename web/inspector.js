@@ -42,7 +42,9 @@ function nextReviewLink(doc) {
 }
 function batchProgress(run) {
   const { results, reviewed, approved, remaining } = reviewBatch(run, docs);
-  if (run.items.length < 2 || !results.length) return '';
+  if (run.items.length < 2) return '';
+  if (!results.length)
+    return '<div class="batch-progress">No local documents available for review</div>';
   return `<div class="batch-progress"><strong>Review</strong><span>${reviewed} of ${results.length} reviewed</span><span>${approved} approved</span><span>${remaining.length} need review or reapproval</span>${remaining.length ? btn('Review next', 'right', 'review:' + remaining[0].id, 'secondary next-review') : ''}</div>`;
 }
 function verificationPaper(number) {

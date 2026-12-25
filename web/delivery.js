@@ -1,5 +1,7 @@
 const delivery = deliveryStore(restored?.delivery, docs);
-const uploads = new DeliveryQueue(delivery, deliveryChanged);
+const uploads = new DeliveryQueue(delivery, deliveryChanged, globalThis, (id) =>
+  usableDoc(localBy(id)),
+);
 const destinationBy = (id) => delivery.destinations.find((x) => x.id === id);
 const localBy = (id) => docs.find((x) => x.id === id);
 const deliveryBy = (id) => delivery.runs.find((x) => x.id === id);
@@ -109,6 +111,7 @@ function deliveryChanged(run, tick) {
       focusAction(old);
   }
   if (screen === 'cloud' || screen === 'activity') refreshRecords();
+  if (screen === 'documents') updateLibraryRows();
   if (screen === 'history')
     document
       .querySelectorAll('.file-row .tag')
@@ -139,7 +142,11 @@ const destinations = (id) => delivery.destinations.map((d) => option(d.id, d.nam
 const ackBox = (msg) =>
   `<div class="draft-note">${esc(msg)}<label><input type="checkbox" id="ack">I understand and accept this delivery.</label></div>`;
 const cancelButton = () => actionButton('Cancel', 'closemodal', 'secondary', 'type="button"');
+const canResend = (j) => usableDoc(localBy(j.snapshot.docId));
+const canRetryDelivery = (j) => retryableSync(j) && canResend(j);
 function prepareDelivery(trigger, documents, batch = null) {
+  if (documents.some((d) => !usableDoc(d)))
+    return toast('Only available local documents can be synchronized.');
   const settings = !documents.length;
   if (!settings && uploads.current) {
     showDelivery(uploads.current);
@@ -280,7 +287,7 @@ function prepareDelivery(trigger, documents, batch = null) {
     if (!confirm.isConnected) return;
     if (
       signature !== JSON.stringify(chosen().map(reviewSignature)) ||
-      (!batch && !settings && D() !== documents[0])
+      (!batch && !settings && screen === 'workspace' && D() !== documents[0])
     ) {
       refresh();
       $('#ship-error').textContent = 'Review or revision changed. Check the selection again.';
@@ -301,7 +308,7 @@ function prepareDelivery(trigger, documents, batch = null) {
       toast(storageFailed ? 'Settings in memory only' : 'Settings saved locally');
       return;
     }
-    const run = uploads.start(snapshots, batch?.id, failId);
+    const run = uploads.start(snapshots, batch?.id, failId, !!batch?.fromLibrary);
     if (batch) showDelivery(run);
     else if (run.jobs[0].status === 'conflict') conflictDialog(trigger, run, run.jobs[0]);
   };
@@ -334,7 +341,7 @@ function conflictDialog(trigger, run, j) {
 }
 function retryDialog(trigger, r, id) {
   if (uploads.current) return showDelivery(uploads.current);
-  const jobs = r.jobs.filter((j) => retryableSync(j) && (!id || j.id === id));
+  const jobs = r.jobs.filter((j) => canRetryDelivery(j) && (!id || j.id === id));
   if (!jobs.length) return;
   const current = (j) => localBy(j.snapshot.docId);
   const signature = () => JSON.stringify(jobs.map((j) => reviewSignature(current(j))));
@@ -394,11 +401,11 @@ function deliveryPage() {
         : '';
     const actions = [
       j.status === 'conflict' ? btn('Resolve', 'file', 'conflict:' + j.id, 'primary') : '',
-      !busy && retryableSync(j) ? btn('Retry', 'history', 'retryship:' + j.id) : '',
+      !busy && canRetryDelivery(j) ? btn('Retry', 'history', 'retryship:' + j.id) : '',
       inFlight(j) || j.status === 'interrupted'
         ? ib('Cancel delivery', 'close', 'stopship:' + j.id)
         : '',
-      btn('Review', 'file', 'open:' + s.docId),
+      reviewReference(s.docId),
     ].join('');
     return `<li class="ship-row">${I('file')}<div><strong>${esc(j.filename)}</strong><small>Revision ${s.revision} · ${s.review} at confirmation</small>
     ${j.reason ? `<small class="bad">${esc(j.reason)}</small>` : ''}</div><div class="ship-path">${esc(destinationBy(s.destination).name)}<small>${esc(s.folder + j.filename)}</small></div>
@@ -417,8 +424,8 @@ function deliveryPage() {
     .join('')}</div>
   ${counts.interrupted ? '<p class="changed">The page closed before delivery finished. Retry saved revisions or cancel them.</p>' : ''}
   <ol class="ship-list">${r.jobs.map(row).join('')}</ol>
-  <div class="ship-actions">${r.batchId ? btn('Batch results', 'history', 'visit:' + r.batchId) : btn('Return to review', 'file', 'open:' + r.jobs[0].snapshot.docId)}
-  ${busy ? btn('Cancel remaining', 'close', 'stopship') : `${r.jobs.filter(retryableSync).length > 1 ? btn('Retry all eligible', 'history', 'retryship') : ''}${btn('Sync again', 'upload', 'again')}`}
+  <div class="ship-actions">${r.fromLibrary ? btn('Return to documents', 'library', 'nav:documents') : r.batchId ? btn('Batch results', 'history', 'visit:' + r.batchId) : reviewReference(r.jobs[0].snapshot.docId, 'Return to review')}
+  ${busy ? btn('Cancel remaining', 'close', 'stopship') : `${r.jobs.filter(canRetryDelivery).length > 1 ? btn('Retry all eligible', 'history', 'retryship') : ''}${r.jobs.some(canResend) ? btn('Sync again', 'upload', 'again') : ''}`}
   ${btn('Cloud files', 'cloud', 'nav:cloud', 'primary')}</div></section></div>`;
 }
 function historyTabs() {
@@ -428,10 +435,10 @@ const remoteFilters = { cloud: {}, activity: {} };
 function remotePage() {
   const log = screen === 'activity',
     filter = remoteFilters[screen];
-  const d = log && localBy(historyDoc);
+  const d = log && (localBy(historyDoc) || library.deleted.find((x) => x.id === historyDoc));
   return `<div class="dispatch"><section><div class="ship-title"><h1>${log ? 'Synchronization history' : 'Cloud files'}</h1>${log ? btn('Cloud files', 'cloud', 'nav:cloud') : btn('Sync history', 'history', 'audit')}</div>
   <p>Simulated storage · ${log ? 'Individual attempts, newest first' : 'Read-only Markdown copies'} · Local to this browser</p>
-  ${log ? historyTabs() : ''}${d ? `<div class="ship-controls">${btn('Back to review', 'file', 'open:' + d.id)}<strong>${esc(d.output)}</strong>${btn('All documents', 'history', 'audit')}</div>` : ''}
+  ${log ? historyTabs() : ''}${d ? `<div class="ship-controls">${reviewReference(d.id, 'Back to review')}<strong>${esc(d.output)}</strong>${btn('All documents', 'history', 'audit')}</div>` : ''}
   <div class="ship-tools"><input id="remote-search" placeholder="Search Markdown files" aria-label="Search Markdown files" value="${esc(filter.q)}">
   <select id="remote-destination" aria-label="Filter destination">${option('', 'All destinations', filter.dest) + destinations(filter.dest)}</select>
   ${log ? `<select id="remote-outcome" aria-label="Filter outcome">${option('', 'All outcomes', filter.outcome) + ['succeeded', 'failed', 'skipped', 'canceled', 'interrupted'].map((k) => option(k, syncNames[k], filter.outcome)).join('')}</select>` : '<select id="remote-folder" aria-label="Filter folder">' + folderOptions(filter) + '</select>'}</div>
@@ -472,8 +479,8 @@ function recordRows() {
         : stamp(x.delivered) + ' · ' + bytes(x.size);
       return `<li class="ship-row remote-row">${I('file')}<div><strong>${esc(x.filename)}</strong><small>Revision ${x.revision} · ${esc(x.review)}${log && x.acknowledged ? ' · Warning acknowledged' : ''}</small><small>${extra}</small></div>
     <div>${esc(destinationBy(x.destination).name)}<small>${esc(x.folder)}</small></div>
-    <div class="${log ? statusTone(x.outcome) : matchesCopy(x, d) ? 'good' : 'changed'}">${log ? syncNames[x.outcome] : matchesCopy(x, d) ? 'Current' : 'Older copy · local r' + d.revision}</div>
-    <div class="ship-controls">${log ? btn('Run', 'history', 'delivery:' + x.runId) : btn('Inspect', 'eye', 'snapshot:' + x.id)}${btn('Review', 'file', 'open:' + d.id)}</div></li>`;
+    <div class="${log ? statusTone(x.outcome) : usableDoc(d) && matchesCopy(x, d) ? 'good' : 'changed'}">${log ? syncNames[x.outcome] : !usableDoc(d) ? 'Delivered r' + x.revision : matchesCopy(x, d) ? 'Current' : 'Older copy · local r' + d.revision}</div>
+    <div class="ship-controls">${log ? btn('Run', 'history', 'delivery:' + x.runId) : btn('Inspect', 'eye', 'snapshot:' + x.id)}${reviewReference(x.docId)}</div></li>`;
     })
     .join('');
   return (
@@ -517,8 +524,8 @@ document.addEventListener('click', (e) => {
     case 'again':
       prepareDelivery(
         b,
-        r.jobs.map((j) => localBy(j.snapshot.docId)),
-        findRun(r.batchId),
+        r.jobs.filter(canResend).map((j) => localBy(j.snapshot.docId)),
+        r.fromLibrary ? { fromLibrary: true } : findRun(r.batchId),
       );
       break;
     case 'delivery':
@@ -550,13 +557,14 @@ document.addEventListener('click', (e) => {
       deliveryDialog(
         b,
         'Delivered Markdown',
-        `<p>Read-only simulated copy · Revision ${file.revision} · ${esc(file.review)} at confirmation</p><div class="target-path">${esc(pathOf(file))}</div><pre class="copy-text" tabindex="0">${esc(file.md)}</pre><div class="dialog-actions">${btn('Review local document', 'file', 'localcopy')}</div>`,
+        `<p>Read-only simulated copy · Revision ${file.revision} · ${esc(file.review)} at confirmation</p><div class="target-path">${esc(pathOf(file))}</div><pre class="copy-text" tabindex="0">${esc(file.md)}</pre><div class="dialog-actions">${usableDoc(localBy(file.docId)) ? btn('Review local document', 'file', 'localcopy') : unavailableLabel(localBy(file.docId))}</div>`,
         true,
       );
-      $('[data-action="localcopy"]').onclick = () => {
-        closeDialog();
-        openReview(localBy(file.docId));
-      };
+      if (usableDoc(localBy(file.docId)))
+        $('[data-action="localcopy"]').onclick = () => {
+          closeDialog();
+          openReview(localBy(file.docId));
+        };
       break;
     }
   }

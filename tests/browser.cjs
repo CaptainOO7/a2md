@@ -12,10 +12,12 @@ if (
     'review-gallery',
     'delivery',
     'delivery-gallery',
+    'library',
+    'library-gallery',
   ].includes(suite)
 )
   throw Error(
-    'Choose review, interaction, gallery, verification, review-gallery, delivery or delivery-gallery',
+    'Choose review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library or library-gallery',
   );
 const rootDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'a2md-test-'));
 process.chdir(rootDir);
@@ -105,7 +107,7 @@ async function shot(name) {
 async function open() {
   const { errorText } = await call('Page.navigate', { url: 'http://127.0.0.1:8000/' });
   assert(!errorText, errorText);
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 300; i++) {
     await wait(100);
     if (await js('document.readyState==="complete" && !!document.querySelector(".main")')) return;
   }
@@ -119,7 +121,7 @@ async function click(action) {
   let { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   sid = (await call('Target.attachToTarget', { targetId, flatten: true })).sessionId;
   await call('Runtime.enable');
-  if (suite.startsWith('delivery')) await call('Network.enable');
+  if (suite.startsWith('delivery') || suite.startsWith('library')) await call('Network.enable');
   await size(1920, 1080);
   await open();
 

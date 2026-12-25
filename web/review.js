@@ -103,7 +103,7 @@ function reviewBatch(run, documents) {
   const results = run.items
     .filter((item) => item.status === 'converted')
     .map((item) => byId.get(item.reviewId))
-    .filter(Boolean);
+    .filter((d) => d && d.lifecycle !== 'trash');
   return {
     results,
     reviewed: results.filter(reviewedNow).length,
