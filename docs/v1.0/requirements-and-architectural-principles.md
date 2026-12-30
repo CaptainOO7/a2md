@@ -1,8 +1,8 @@
 # a2md V1.0 — Product Requirements, System Boundaries and Architectural Principles
 
-**Version:** 1.0 requirements baseline (revision 1)  
+**Version:** 1.0 requirements baseline (revision 2)  
 **Decision date:** 2026-12-30  
-**Status:** D01–D07 owner-approved in design discussion; documentation submitted for review.  
+**Status:** D01–D07 and W01–W07 owner-approved in design discussion; Phase 2 refines the baseline.  
 **Scope:** Requirements and architectural principles only; not an implementation authorization.
 
 ## 1. Baseline and purpose
@@ -12,6 +12,8 @@ V0.x established the accepted interaction model. The immutable prototype release
 The documented acceptance baseline is 9.7/10 subjective UI/UX, 69/69 deterministic tests, 40/40 Chrome/Edge browser suite checks, 25/25 matched screenshot pairs, 18/18 unchanged frontend assets relative to V0.8.0, and no blocking application defects. This documentation change does not independently rerun those tests. Windows-specific tests remain pending; Safari, Firefox and actual screen-reader testing are deferred.
 
 Preserve the accepted V0.9.0 interface and interaction semantics unless a functional requirement justifies change. The release tag, pinned GitHub Pages demonstration and one-way GitHub-to-Gitee distribution must remain unaffected. GitHub is the authoritative development repository.
+
+Phase 2 companion: [Deployment, Workload and Operational Requirements](deployment-workload-and-operational-requirements.md).
 
 Existing design references: [import and conversion](../import-conversion-design.md), [review and verification](../review-verification-design.md), [cloud delivery](../cloud-synchronization-design.md), [document library](../document-library-design.md), [settings](../settings-application-management-design.md), [deferred requirements R04/R05](../ux-consolidation-backlog.md).
 
@@ -41,7 +43,7 @@ This is a logical responsibility model, not a selected service decomposition or 
 
 Every authenticated employee has an independent, private workspace. There is no upstream document sharing, cross-user review, team workspace or real-time collaboration in V1.0. Employees share infrastructure and capacity, not document content or histories. A2md enforces authorization on backend operations and does not rely on client-side visibility.
 
-Duplicate recognition is scoped to the current user and never reveals another user's uploads, processing, or delivery. No upstream collaboration or cross-user deduplication/reuse is required. Administrators monitor/configure operations without routine access to user document contents; exceptional access requires separate enterprise authorization. Employee departure, retention policy and account recovery details remain open.
+Duplicate recognition is scoped to the current user and never reveals another user's uploads, processing, or delivery. No upstream collaboration or cross-user deduplication/reuse is required. Administrators monitor/configure operations without routine access to user document contents; exceptional access requires separate enterprise authorization. Employee departure and account recovery details remain open; retention is refined by W04.
 
 ## 5. Authoritative data and lifecycle
 
@@ -53,7 +55,7 @@ Duplicate recognition is scoped to the current user and never reveals another us
 | Approval and delivery trace | Revision-bound preparation decisions and delivery snapshot | Minimal metadata and delivery outcome, not full content |
 | Source fingerprint and link history | User-scoped | User-scoped, lightweight history retained |
 
-Originals and working revisions survive browser closure and application restart until explicitly permanently deleted or successfully handed over. Archive and Trash are reversible; permanent deletion must respect in-flight operations. Exact retention periods and backup-expiry semantics remain to be specified.
+Originals and working revisions survive browser closure and application restart until explicit permanent deletion, confirmed handover or eligible automatic expiration under the approved W04 amendment to ADR-004. The default inactivity window is 30 days, followed by a reminder and seven-day grace period, then 30 days in Trash with a final seven-day warning. Meaningful preparation activity or restoration renews the window; explicitly archived documents are exempt from automatic inactivity expiration but subject to storage quotas. In-flight conversion/delivery and uncertain handover protect working data from deletion. See [Phase 2 W04/W07](deployment-workload-and-operational-requirements.md) for the detailed policy and backup retention.
 
 Delivery is one-way and is a **complete handover**, not an indefinite synchronized mirror:
 
@@ -66,7 +68,7 @@ After delivery, WS edits do not update a2md; WS privilege rules govern navigatio
 
 Use content-based source identification (a cryptographic fingerprint such as SHA-256 was proposed; exact scheme belongs to storage design). Same-user identical content can resume an unfinished preparation or expose prior delivery references. Different content with the same filename is a different source. If the historical destination is unavailable or inaccessible, permit explicit reprocessing; do not expose another user's history. Preserve independent attempt/delivery records when the same user reprocesses.
 
-History should retain only what is necessary: user identifier, source filename/type/size/fingerprint, import and conversion information, delivery status/time, WS document identifier/link and attachment reference where available. Do not retain full Markdown, binary data or revision bodies after confirmed handover. Exact metadata fields, audit retention and backup policies are detailed-design decisions.
+History should retain only what is necessary: user identifier, source filename/type/size/fingerprint, import and conversion information, delivery status/time, WS document identifier/link and attachment reference where available. Do not retain full Markdown, binary data or revision bodies after confirmed handover. Exact metadata fields and audit details are detailed-design decisions; W04 establishes long-term user-controlled history retention and W07 establishes backup requirements.
 
 ## 6. Functional requirements and priorities
 
@@ -85,11 +87,11 @@ P0 = mandatory for V1.0 acceptance; P1 = desirable, not release-blocking; P2 = o
 | FR-09 | P0 | R05: granular invalidation of affected verification findings; conservative reinspection when dependencies cannot reliably be established |
 | FR-10 | P0 | Personal, revision-bound approval; editing makes prior approval non-current; explicit draft delivery remains permitted |
 | FR-11 | P0 | Active document library, search, collections, tags and metadata |
-| FR-12 | P0 | Archive, Trash, restore and permanent deletion with lifecycle guards |
+| FR-12 | P0 | Archive, Trash, restore, reminders and automatic expiration under W04, plus explicit permanent deletion with lifecycle guards |
 | FR-13 | P0 | WS-only real delivery integration; Markdown document plus original attachment, permission and conflict handling |
-| FR-14 | P0 | Reliable automatic cleanup only after confirmed complete handover and durable delivery record |
+| FR-14 | P0 | Reliable post-handover cleanup only after confirmed complete handover and durable delivery record; other eligible cleanup follows W04 |
 | FR-15 | P0 | Lightweight user-scoped processing/delivery history, prior WS links, explicit reprocessing |
-| FR-16 | P0 | Basic configuration, job monitoring, backup and recovery |
+| FR-16 | P0 | Basic configuration, job monitoring, storage quotas, backup and recovery under W07 |
 | FR-17 | P0 | Direct Markdown download without WS delivery |
 | FR-18 | P1 | Text LLM-assisted verification where available; suggestions are not automatic approval |
 | FR-19 | P1 | Enhanced conversion diagnostics, operational statistics and quality enhancements |
@@ -104,7 +106,7 @@ Excluded from V1.0: upstream sharing, team workspaces, real-time collaborative e
 
 | ID | Principle |
 |---|---|
-| AP-01 | Immutable original evidence during preparation; explicit lifecycle deletion only |
+| AP-01 | Immutable original evidence during preparation; deletion only under approved lifecycle policies (D04/W04) |
 | AP-02 | Explicit data ownership; WS becomes authoritative for delivered artifacts; no duplicate long-term knowledge repository |
 | AP-03 | Bind review, verification, approvals and delivery to exact revisions; maintain sufficient history during preparation |
 | AP-04 | Human authority; AI assists but cannot silently approve or resolve findings |
@@ -140,7 +142,7 @@ End-to-end acceptance scenarios:
 - **S05 Failure and recovery:** restart during conversion/delivery; recover without losing working data, duplicating completed remote writes or treating incomplete handover as done.
 - **Cross-cutting checks:** backend isolation, service access privilege preservation, draft-delivery acknowledgment, no separate login page, and UI continuity.
 
-No numerical production load/latency/SLO or quality accuracy threshold is approved yet. Derive targets from representative workloads before implementation planning.
+Phase 2 establishes interactive targets, 5/10/20 active user load scenarios, 99.5% availability objective and 4-hour disaster RPO/RTO. Conversion capacity, production resources, numerical quotas and quality thresholds remain pending measured evidence. See the [Phase 2 companion](deployment-workload-and-operational-requirements.md).
 
 ## 9. Decision register (approved)
 
@@ -156,16 +158,16 @@ No numerical production load/latency/SLO or quality accuracy threshold is approv
 
 ## 10. Open questions / subsequent design gates
 
-- User counts, concurrency, daily conversion volumes, source sizes/pages, corpus and languages, retention and capacity targets.
+- Production capacity, actual workload distributions, conversion concurrency, quotas and benchmark validation; W01–W07 policies and preliminary workload targets are recorded in the Phase 2 companion.
 - Trusted enterprise identity API contract, failure behavior and stable user identifier; do not trust client-supplied identity. Exact credential provisioning, storage, expiration/revocation and asynchronous use are unselected.
 - MinerU API contract: accepted formats, async/sync behavior, output layout/source coordinates, assets, resource limits, cancellation, versioning and retry semantics; determine whether supplementary format handling is needed.
 - WS API contract: authenticated document creation, Markdown representation, attachment references, embedded converted images/assets, permissions, conflict and remote reconciliation behavior.
 - Internal AI endpoint capabilities and entitlement enforcement, approved use of document text/image payloads, token limits and evaluations.
 - Domain entities, lifecycle state machines, concurrency controls, job model, storage transactions, durable delivery/cleanup protocol, migration from prototype, administrator policy and backup/deletion behavior.
-- Quantitative acceptance criteria, security and operational review, rollout plan.
+- Remaining quantitative acceptance criteria, security/operational review, independent backup provisioning and rollout plan.
 
 Major architectural decisions require owner approval before implementation. No backend framework, language, database, queue, storage technology or deployment stack is selected. This baseline is intentionally sanitized: no company identifier, private endpoint, credentials, infrastructure addresses or nonpublic operational data.
 
 ## 11. Next phase
 
-Begin user/deployment/workload requirements and conceptual domain modeling. Subsequent designs must trace back to the FR/AP IDs and approved ADRs, document assumptions and alternatives, and obtain owner approval before implementation. Any change to an approved ADR requires an explicit superseding decision.
+Phase 2 requirements and policies are approved; proceed to Phase 3 conceptual domain modeling. Subsequent designs must trace back to the FR/AP IDs and approved ADRs, document assumptions and alternatives, and obtain owner approval before implementation. Any change to an approved ADR requires an explicit superseding decision.
