@@ -1,0 +1,171 @@
+# a2md V1.0 — Product Requirements, System Boundaries and Architectural Principles
+
+**Version:** 1.0 requirements baseline (revision 1)  
+**Decision date:** 2026-12-30  
+**Status:** D01–D07 owner-approved in design discussion; documentation submitted for review.  
+**Scope:** Requirements and architectural principles only; not an implementation authorization.
+
+## 1. Baseline and purpose
+
+V0.x established the accepted interaction model. The immutable prototype release is `v0.9.0-ui-prototype` at `97f8692373cb1e001d10f4d57698067f5354fa81`; the V0.x closure commit is `22f29a0d5dfa73d6b856cc9824285fd93ea931d8`.
+
+The documented acceptance baseline is 9.7/10 subjective UI/UX, 69/69 deterministic tests, 40/40 Chrome/Edge browser suite checks, 25/25 matched screenshot pairs, 18/18 unchanged frontend assets relative to V0.8.0, and no blocking application defects. This documentation change does not independently rerun those tests. Windows-specific tests remain pending; Safari, Firefox and actual screen-reader testing are deferred.
+
+Preserve the accepted V0.9.0 interface and interaction semantics unless a functional requirement justifies change. The release tag, pinned GitHub Pages demonstration and one-way GitHub-to-Gitee distribution must remain unaffected. GitHub is the authoritative development repository.
+
+Existing design references: [import and conversion](../import-conversion-design.md), [review and verification](../review-verification-design.md), [cloud delivery](../cloud-synchronization-design.md), [document library](../document-library-design.md), [settings](../settings-application-management-design.md), [deferred requirements R04/R05](../ux-consolidation-backlog.md).
+
+## 2. Product definition and boundary
+
+A2md is a document-centric knowledge preparation workspace for enterprise users. It transforms original PDF, PowerPoint and image documents into structured, editable, traceable Markdown and hands prepared knowledge over to an enterprise documentation system (hereafter **WS**). Knowledge consumption, general-purpose collaborative document authoring, RAG and AI Q&A belong downstream.
+
+The normal path is Import → Convert → Review → Verify → Approve → Deliver. Quick conversion and download remain available. Review, verification, approval and delivery are independent operations: approval is personal quality confirmation, not organizational authorization or a certificate of source accuracy. Explicit draft delivery remains possible through the inherited soft approval gate.
+
+The managed object is the document, not the conversion job. Conversion attempts operate on a managed source. A2md owns working preparation records while work is active; WS owns the delivered asset and subsequent edits after handover.
+
+## 3. Deployment and service boundaries
+
+The target is a centrally administered, company-wide, browser-accessible deployment in an isolated intranet. Runtime services must not require public internet connectivity. Chrome and Edge are primary browsers. A2md is independently deployed from downstream and conversion services.
+
+| Component | Responsibility |
+|---|---|
+| Enterprise identity service | Establish authenticated employee identity through an existing REST integration; no separate a2md login page or password accounts |
+| a2md | Private workspaces, ingestion, working data, job coordination, review, verification, revisions, approval, delivery, history and administrative operation |
+| Dedicated MinerU service | Real document conversion via REST; exact outputs and supported formats to verify |
+| Internal AI endpoint | Optional text-only LLM and restricted multimodal/VLM capabilities using employee-specific API keys; same endpoint, different credential privileges |
+| WS documentation service | Authoritative delivered document, attachment via WS-managed internal object storage, downstream editing/collaboration and privilege control |
+
+This is a logical responsibility model, not a selected service decomposition or deployment stack. A2md accesses WS storage only through WS APIs, not direct object-store credentials.
+
+## 4. User scenarios and authorization
+
+Every authenticated employee has an independent, private workspace. There is no upstream document sharing, cross-user review, team workspace or real-time collaboration in V1.0. Employees share infrastructure and capacity, not document content or histories. A2md enforces authorization on backend operations and does not rely on client-side visibility.
+
+Duplicate recognition is scoped to the current user and never reveals another user's uploads, processing, or delivery. No upstream collaboration or cross-user deduplication/reuse is required. Administrators monitor/configure operations without routine access to user document contents; exceptional access requires separate enterprise authorization. Employee departure, retention policy and account recovery details remain open.
+
+## 5. Authoritative data and lifecycle
+
+| Data class | During preparation | After confirmed handover |
+|---|---|---|
+| Original binary | Durable a2md-managed working storage; immutable evidence | WS attachment; a2md working copy cleaned up |
+| Markdown and revision history | Authoritative a2md working record | WS document; a2md working content and revision bodies cleaned up |
+| Conversion artifacts, source mapping, verification and review working records | A2md, retained as needed for preparation | Eligible for automatic cleanup |
+| Approval and delivery trace | Revision-bound preparation decisions and delivery snapshot | Minimal metadata and delivery outcome, not full content |
+| Source fingerprint and link history | User-scoped | User-scoped, lightweight history retained |
+
+Originals and working revisions survive browser closure and application restart until explicitly permanently deleted or successfully handed over. Archive and Trash are reversible; permanent deletion must respect in-flight operations. Exact retention periods and backup-expiry semantics remain to be specified.
+
+Delivery is one-way and is a **complete handover**, not an indefinite synchronized mirror:
+
+1. Capture the exact selected Markdown revision and the original source reference. Apply the soft approval gate; unapproved delivery requires explicit acknowledgment.
+2. Create the WS document and upload/associate the original as an attachment or link through authorized WS APIs.
+3. Confirm both assets and their association, persist a lightweight durable delivery record including the destination document reference, and only then clean up preparation data.
+4. On failure or ambiguous remote result, retain working data until reconciliation; retries must avoid duplicate remote creation and silent overwrites. Cleanup failure must be separately recoverable without triggering another delivery.
+
+After delivery, WS edits do not update a2md; WS privilege rules govern navigation, editing and sharing. No automatic bidirectional sync. A successful delivery is terminal for that preparation attempt. Explicit reprocessing is permitted and must not silently overwrite an existing WS document. Downloading Markdown is not a handover and does not trigger cleanup.
+
+Use content-based source identification (a cryptographic fingerprint such as SHA-256 was proposed; exact scheme belongs to storage design). Same-user identical content can resume an unfinished preparation or expose prior delivery references. Different content with the same filename is a different source. If the historical destination is unavailable or inaccessible, permit explicit reprocessing; do not expose another user's history. Preserve independent attempt/delivery records when the same user reprocesses.
+
+History should retain only what is necessary: user identifier, source filename/type/size/fingerprint, import and conversion information, delivery status/time, WS document identifier/link and attachment reference where available. Do not retain full Markdown, binary data or revision bodies after confirmed handover. Exact metadata fields, audit retention and backup policies are detailed-design decisions.
+
+## 6. Functional requirements and priorities
+
+P0 = mandatory for V1.0 acceptance; P1 = desirable, not release-blocking; P2 = optional or later. Detailed contracts and measurable criteria require further approval.
+
+| ID | Priority | Requirement |
+|---|---|---|
+| FR-01 | P0 | Existing enterprise identity integration, user-scoped authorization and private workspaces |
+| FR-02 | P0 | Single/batch PDF, PPT/PPTX and image imports; durable originals; same-user duplicate detection |
+| FR-03 | P0 | Real MinerU conversion, including explicit unsupported-format/failure handling |
+| FR-04 | P0 | Durable asynchronous jobs, progress, cancel, retry, recovery and capacity-limited fair scheduling; preserve sequential batch behavior by default |
+| FR-05 | P0 | Source preview, editable Markdown and rendered preview |
+| FR-06 | P0 | Source-to-Markdown navigation and traceability where conversion evidence supports it; explicitly show unavailable mapping |
+| FR-07 | P0 | Manual verification and bounded automated findings; record resolution, dismissal with reason, and reinspection; define supported checks using actual extraction evidence |
+| FR-08 | P0 | R04: meaningful revision history, comparison and restoration as a new revision during preparation |
+| FR-09 | P0 | R05: granular invalidation of affected verification findings; conservative reinspection when dependencies cannot reliably be established |
+| FR-10 | P0 | Personal, revision-bound approval; editing makes prior approval non-current; explicit draft delivery remains permitted |
+| FR-11 | P0 | Active document library, search, collections, tags and metadata |
+| FR-12 | P0 | Archive, Trash, restore and permanent deletion with lifecycle guards |
+| FR-13 | P0 | WS-only real delivery integration; Markdown document plus original attachment, permission and conflict handling |
+| FR-14 | P0 | Reliable automatic cleanup only after confirmed complete handover and durable delivery record |
+| FR-15 | P0 | Lightweight user-scoped processing/delivery history, prior WS links, explicit reprocessing |
+| FR-16 | P0 | Basic configuration, job monitoring, backup and recovery |
+| FR-17 | P0 | Direct Markdown download without WS delivery |
+| FR-18 | P1 | Text LLM-assisted verification where available; suggestions are not automatic approval |
+| FR-19 | P1 | Enhanced conversion diagnostics, operational statistics and quality enhancements |
+| FR-20 | P2 | Authorized multimodal verification if justified and easily integrated |
+| FR-21 | P2 | External programmatic ingestion, additional delivery providers, advanced scheduling |
+
+P0 verification is not a promise of comprehensive automated error detection. Establish a bounded evaluation corpus and evidence-supported checks during conversion/verification detailed design. If mapping or automated evidence is unavailable, manual review must remain usable and limitations visible.
+
+Excluded from V1.0: upstream sharing, team workspaces, real-time collaborative editing, formal multi-stage approval, general-purpose authoring, RAG/Q&A, bidirectional synchronization, commercial SaaS billing, mandatory AI verification and public internet dependencies.
+
+## 7. Architectural principles
+
+| ID | Principle |
+|---|---|
+| AP-01 | Immutable original evidence during preparation; explicit lifecycle deletion only |
+| AP-02 | Explicit data ownership; WS becomes authoritative for delivered artifacts; no duplicate long-term knowledge repository |
+| AP-03 | Bind review, verification, approvals and delivery to exact revisions; maintain sufficient history during preparation |
+| AP-04 | Human authority; AI assists but cannot silently approve or resolve findings |
+| AP-05 | Non-destructive reprocessing while active; preserve human edits unless explicitly replaced; restore by creating a new revision |
+| AP-06 | Durable asynchronous execution, recoverability and explicit failure states; do not equate cancellation requested with cancellation confirmed |
+| AP-07 | Replaceable, narrowly scoped conversion/delivery integrations; no unnecessary abstraction or engine deployment |
+| AP-08 | Intranet-only runtime, strict user isolation, least privilege and explicit service data movement |
+| AP-09 | Operational simplicity; justify complexity by requirements and measured workload |
+| AP-10 | Preserve accepted UI semantics; document justified deviations |
+| AP-11 | Keep conversion, review, approval, delivery and lifecycle as independent state dimensions |
+| AP-12 | Incremental independently verifiable milestones; architecture before implementation |
+
+## 8. Quality attributes and acceptance
+
+| Attribute | Required behavior / verification direction |
+|---|---|
+| Data durability | Acknowledged imports, saved revisions and job records survive restarts |
+| Recovery | Interrupted conversion/delivery can be reconciled or retried without losing originals or edits, duplicating delivery, or cleaning up early |
+| Quality | Evaluate text, reading order, structure, tables and formulas independently; avoid claiming perfect extraction |
+| Traceability | While active, approval and delivery reference exact revisions; after handover lightweight metadata identifies source and destination, without retaining document bodies |
+| Security/privacy | Enforce user isolation and service authorization; no credential escalation; no raw document content or credentials in routine logs |
+| Portability | Export prepared Markdown independently of WS; keep source and working data recoverable under approved policy |
+| Performance | Workspace remains responsive during processing; shared conversion capacity is bounded and fairly scheduled |
+| Observability | Surface stages, failures, retries and cleanup outcomes without exposing user content |
+| Compatibility | Chrome/Edge primary; Windows verification pending; other browsers and actual assistive technology evaluation deferred until later readiness |
+
+End-to-end acceptance scenarios:
+
+- **S01 Quick conversion:** import, convert and download without requiring approval or WS delivery.
+- **S02 Quality-controlled preparation:** inspect source, correct Markdown, resolve findings, compare/restore revisions, verify affected findings and approve the current revision.
+- **S03 Complete handover:** deliver the selected revision and source attachment to WS; verify both and record the link before cleanup.
+- **S04 Duplicate detection:** same-user reimport identifies prior work; identical content from another user discloses nothing; explicit reprocessing remains available.
+- **S05 Failure and recovery:** restart during conversion/delivery; recover without losing working data, duplicating completed remote writes or treating incomplete handover as done.
+- **Cross-cutting checks:** backend isolation, service access privilege preservation, draft-delivery acknowledgment, no separate login page, and UI continuity.
+
+No numerical production load/latency/SLO or quality accuracy threshold is approved yet. Derive targets from representative workloads before implementation planning.
+
+## 9. Decision register (approved)
+
+| Decision | ADR |
+|---|---|
+| D01 — Product positioning | [ADR-001](adr/001-product-positioning.md) |
+| D02 — Target deployment | [ADR-002](adr/002-target-deployment.md) |
+| D03 — User and collaboration model | [ADR-003](adr/003-user-and-collaboration-model.md) |
+| D04 — Authoritative document storage | [ADR-004](adr/004-authoritative-document-storage.md) |
+| D05 — Processing topology | [ADR-005](adr/005-processing-topology.md) |
+| D06 — Privacy, connectivity and identity | [ADR-006](adr/006-privacy-connectivity-and-identity.md) |
+| D07 — V1.0 functional scope | [ADR-007](adr/007-functional-scope.md) |
+
+## 10. Open questions / subsequent design gates
+
+- User counts, concurrency, daily conversion volumes, source sizes/pages, corpus and languages, retention and capacity targets.
+- Trusted enterprise identity API contract, failure behavior and stable user identifier; do not trust client-supplied identity. Exact credential provisioning, storage, expiration/revocation and asynchronous use are unselected.
+- MinerU API contract: accepted formats, async/sync behavior, output layout/source coordinates, assets, resource limits, cancellation, versioning and retry semantics; determine whether supplementary format handling is needed.
+- WS API contract: authenticated document creation, Markdown representation, attachment references, embedded converted images/assets, permissions, conflict and remote reconciliation behavior.
+- Internal AI endpoint capabilities and entitlement enforcement, approved use of document text/image payloads, token limits and evaluations.
+- Domain entities, lifecycle state machines, concurrency controls, job model, storage transactions, durable delivery/cleanup protocol, migration from prototype, administrator policy and backup/deletion behavior.
+- Quantitative acceptance criteria, security and operational review, rollout plan.
+
+Major architectural decisions require owner approval before implementation. No backend framework, language, database, queue, storage technology or deployment stack is selected. This baseline is intentionally sanitized: no company identifier, private endpoint, credentials, infrastructure addresses or nonpublic operational data.
+
+## 11. Next phase
+
+Begin user/deployment/workload requirements and conceptual domain modeling. Subsequent designs must trace back to the FR/AP IDs and approved ADRs, document assumptions and alternatives, and obtain owner approval before implementation. Any change to an approved ADR requires an explicit superseding decision.
