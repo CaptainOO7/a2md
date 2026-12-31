@@ -1,8 +1,8 @@
 # a2md V1.0 — Product Requirements, System Boundaries and Architectural Principles
 
-**Version:** 1.0 requirements baseline (revision 2)  
-**Decision date:** 2026-12-30  
-**Status:** D01–D07 and W01–W07 owner-approved in design discussion; Phase 2 refines the baseline.  
+**Version:** 1.0 requirements baseline (revision 3)  
+**Decision date:** 2026-12-31  
+**Status:** D01–D07, W01–W07 and DM01–DM09 owner-approved; Phase 3 refines the baseline.  
 **Scope:** Requirements and architectural principles only; not an implementation authorization.
 
 ## 1. Baseline and purpose
@@ -13,7 +13,7 @@ The documented acceptance baseline is 9.7/10 subjective UI/UX, 69/69 determinist
 
 Preserve the accepted V0.9.0 interface and interaction semantics unless a functional requirement justifies change. The release tag, pinned GitHub Pages demonstration and one-way GitHub-to-Gitee distribution must remain unaffected. GitHub is the authoritative development repository.
 
-Phase 2 companion: [Deployment, Workload and Operational Requirements](deployment-workload-and-operational-requirements.md).
+Phase 2 companion: [Deployment, Workload and Operational Requirements](deployment-workload-and-operational-requirements.md). Phase 3 companion: [Core Domain Model and Consistency Requirements](core-domain-model-and-consistency-requirements.md). DM08.3 clarifies the earlier mandatory-original language: include the original by default, allow explicit Markdown-only delivery, always include required referenced assets. Successful selected-package handover remains terminal, including local source cleanup.
 
 Existing design references: [import and conversion](../import-conversion-design.md), [review and verification](../review-verification-design.md), [cloud delivery](../cloud-synchronization-design.md), [document library](../document-library-design.md), [settings](../settings-application-management-design.md), [deferred requirements R04/R05](../ux-consolidation-backlog.md).
 
@@ -49,7 +49,7 @@ Duplicate recognition is scoped to the current user and never reveals another us
 
 | Data class | During preparation | After confirmed handover |
 |---|---|---|
-| Original binary | Durable a2md-managed working storage; immutable evidence | WS attachment; a2md working copy cleaned up |
+| Original binary | Durable a2md-managed working storage; immutable evidence | WS attachment when selected (default); a2md working copy cleaned up |
 | Markdown and revision history | Authoritative a2md working record | WS document; a2md working content and revision bodies cleaned up |
 | Conversion artifacts, source mapping, verification and review working records | A2md, retained as needed for preparation | Eligible for automatic cleanup |
 | Approval and delivery trace | Revision-bound preparation decisions and delivery snapshot | Minimal metadata and delivery outcome, not full content |
@@ -60,8 +60,8 @@ Originals and working revisions survive browser closure and application restart 
 Delivery is one-way and is a **complete handover**, not an indefinite synchronized mirror:
 
 1. Capture the exact selected Markdown revision and the original source reference. Apply the soft approval gate; unapproved delivery requires explicit acknowledgment.
-2. Create the WS document and upload/associate the original as an attachment or link through authorized WS APIs.
-3. Confirm both assets and their association, persist a lightweight durable delivery record including the destination document reference, and only then clean up preparation data.
+2. Create the WS document, upload/associate required referenced assets and the original when selected through authorized WS APIs; explicit Markdown-only delivery is permitted.
+3. Confirm the complete selected package and its associations, persist a lightweight durable delivery record including the destination document reference, and only then clean up preparation data.
 4. On failure or ambiguous remote result, retain working data until reconciliation; retries must avoid duplicate remote creation and silent overwrites. Cleanup failure must be separately recoverable without triggering another delivery.
 
 After delivery, WS edits do not update a2md; WS privilege rules govern navigation, editing and sharing. No automatic bidirectional sync. A successful delivery is terminal for that preparation attempt. Explicit reprocessing is permitted and must not silently overwrite an existing WS document. Downloading Markdown is not a handover and does not trigger cleanup.
@@ -88,7 +88,7 @@ P0 = mandatory for V1.0 acceptance; P1 = desirable, not release-blocking; P2 = o
 | FR-10 | P0 | Personal, revision-bound approval; editing makes prior approval non-current; explicit draft delivery remains permitted |
 | FR-11 | P0 | Active document library, search, collections, tags and metadata |
 | FR-12 | P0 | Archive, Trash, restore, reminders and automatic expiration under W04, plus explicit permanent deletion with lifecycle guards |
-| FR-13 | P0 | WS-only real delivery integration; Markdown document plus original attachment, permission and conflict handling |
+| FR-13 | P0 | WS-only real delivery integration; Markdown document, required assets and default original attachment (explicit Markdown-only permitted), permission and conflict handling |
 | FR-14 | P0 | Reliable post-handover cleanup only after confirmed complete handover and durable delivery record; other eligible cleanup follows W04 |
 | FR-15 | P0 | Lightweight user-scoped processing/delivery history, prior WS links, explicit reprocessing |
 | FR-16 | P0 | Basic configuration, job monitoring, storage quotas, backup and recovery under W07 |
@@ -137,7 +137,7 @@ End-to-end acceptance scenarios:
 
 - **S01 Quick conversion:** import, convert and download without requiring approval or WS delivery.
 - **S02 Quality-controlled preparation:** inspect source, correct Markdown, resolve findings, compare/restore revisions, verify affected findings and approve the current revision.
-- **S03 Complete handover:** deliver the selected revision and source attachment to WS; verify both and record the link before cleanup.
+- **S03 Complete handover:** deliver the selected revision, required assets and source attachment when selected to WS; verify the complete selected package and record the link before cleanup. Test default attachment and explicit Markdown-only variants.
 - **S04 Duplicate detection:** same-user reimport identifies prior work; identical content from another user discloses nothing; explicit reprocessing remains available.
 - **S05 Failure and recovery:** restart during conversion/delivery; recover without losing working data, duplicating completed remote writes or treating incomplete handover as done.
 - **Cross-cutting checks:** backend isolation, service access privilege preservation, draft-delivery acknowledgment, no separate login page, and UI continuity.
@@ -163,11 +163,11 @@ Phase 2 establishes interactive targets, 5/10/20 active user load scenarios, 99.
 - MinerU API contract: accepted formats, async/sync behavior, output layout/source coordinates, assets, resource limits, cancellation, versioning and retry semantics; determine whether supplementary format handling is needed.
 - WS API contract: authenticated document creation, Markdown representation, attachment references, embedded converted images/assets, permissions, conflict and remote reconciliation behavior.
 - Internal AI endpoint capabilities and entitlement enforcement, approved use of document text/image payloads, token limits and evaluations.
-- Domain entities, lifecycle state machines, concurrency controls, job model, storage transactions, durable delivery/cleanup protocol, migration from prototype, administrator policy and backup/deletion behavior.
+- Conceptual domain entities, consistency rules and lifecycle/job protocols are approved in Phase 3. Physical persistence, API contracts, migration, administrator policy and detailed backup/deletion implementation remain open.
 - Remaining quantitative acceptance criteria, security/operational review, independent backup provisioning and rollout plan.
 
 Major architectural decisions require owner approval before implementation. No backend framework, language, database, queue, storage technology or deployment stack is selected. This baseline is intentionally sanitized: no company identifier, private endpoint, credentials, infrastructure addresses or nonpublic operational data.
 
 ## 11. Next phase
 
-Phase 2 requirements and policies are approved; proceed to Phase 3 conceptual domain modeling. Subsequent designs must trace back to the FR/AP IDs and approved ADRs, document assumptions and alternatives, and obtain owner approval before implementation. Any change to an approved ADR requires an explicit superseding decision.
+Phase 3 requirements and invariants are approved; proceed to Phase 4 system architecture and technology selection. See ADR-008–016 and the WS assessment handoff. Subsequent designs must trace back to the FR/AP IDs and approved ADRs, document assumptions and alternatives, and obtain owner approval before implementation. Any change to an approved ADR requires an explicit superseding decision.
