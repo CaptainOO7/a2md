@@ -72,6 +72,8 @@ def test_installed_schema(migration):
         "invitations",
         "app_sessions",
         "artifacts",
+        "operations",
+        "work_items",
     }
     for name, field in [("owners", "subject"), ("workspaces", "owner_id")]:
         assert schema.get_pk_constraint(name)["constrained_columns"] == ["id"]
@@ -85,7 +87,7 @@ def test_installed_schema(migration):
     )
     with migration.connect() as conn:
         assert (
-            conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0003"
+            conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0004"
         )
         assert set(
             conn.exec_driver_sql(
@@ -95,7 +97,7 @@ def test_installed_schema(migration):
 
 
 @pytest.mark.parametrize("profile", ["development", "test"])
-@pytest.mark.parametrize("purpose", ["runtime", "migration", "identity"])
+@pytest.mark.parametrize("purpose", ["runtime", "migration", "identity", "worker"])
 def test_login_boundaries(settings, profile, purpose):
     cfg = settings.model_copy(update={"profile": profile})
     engine = database_engine(cfg, purpose)

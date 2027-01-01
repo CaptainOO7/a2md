@@ -117,17 +117,17 @@ def prepare():
                 target.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(runtime))
 
 
-def prepare_identity():
+def prepare_login(purpose):
     """One-time addition for new and existing local clusters."""
     hba = DATA / "pg_hba.conf"
     with admin("postgres") as conn:
-        if any((ROOT / f"a2md_{env}_identity").exists() for env in ("dev", "test")):
-            raise SystemExit("Identity credentials already exist")
-        with (ROOT / "pg_hba.before-identity").open("xb") as backup, hba.open("rb") as src:
+        if any((ROOT / f"a2md_{env}_{purpose}").exists() for env in ("dev", "test")):
+            raise SystemExit("Role credentials already exist")
+        with (ROOT / f"pg_hba.before-{purpose}").open("xb") as backup, hba.open("rb") as src:
             shutil.copyfileobj(src, backup)
         rules = []
         for db in ("a2md_dev", "a2md_test"):
-            role = db + "_identity"
+            role = db + "_" + purpose
             password = secrets.token_hex(32)
             write_new(role, password)
             verifier = conn.pgconn.encrypt_password(password.encode(), role.encode()).decode()
@@ -161,7 +161,7 @@ if __name__ == "__main__":
         init()
     elif sys.argv[1:] == ["prepare"]:
         prepare()
-    elif sys.argv[1:] == ["identity"]:
-        prepare_identity()
+    elif sys.argv[1:] in (["identity"], ["worker"]):
+        prepare_login(sys.argv[1])
     else:
-        raise SystemExit("Choose init, prepare or identity")
+        raise SystemExit("Choose init, prepare, identity or worker")

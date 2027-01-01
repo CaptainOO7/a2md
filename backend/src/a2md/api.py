@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException
 from a2md.artifact_api import router as artifact_router
 from a2md.config import Settings
 from a2md.identity import InvalidCredential
+from a2md.operation_api import router as operation_router
 from a2md.private_api import LoginWindow, database
 from a2md.private_api import router as private_router
 from a2md.problems import (
@@ -90,7 +91,7 @@ class Readiness(BaseModel):
     },
 )
 def ready(request: Request) -> Readiness:
-    """Check workspace, artifact and identity database access and schema revision 0003."""
+    """Check workspace, artifact, identity and operation DB access at revision 0004."""
     if not database(request).ready():
         raise HTTPException(503)
     return Readiness(status="ready")
@@ -138,6 +139,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(private_router)
     app.include_router(artifact_router)
+    if app.state.settings.profile in {"development", "test"}:
+        app.include_router(operation_router)
     return app
 
 

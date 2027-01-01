@@ -191,6 +191,8 @@ async def test_openapi_contract(app):
         READY,
         *private,
         "/api/v1/artifacts/{id}",
+        "/api/v1/test-operations",
+        "/api/v1/operations/{id}",
         "/api/v1/artifacts/{id}/content",
     }
     assert schema["components"]["securitySchemes"]["Session"]["in"] == "cookie"

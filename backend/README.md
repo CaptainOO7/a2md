@@ -1,6 +1,6 @@
 # a2md backend development
 
-M0.5 adds private immutable synthetic artifacts to authenticated workspaces.
+M0.6 adds a durable local checksum worker to authenticated private workspaces.
 The API can start and answer liveness without a database or credentials.
 Only development and test profiles are supported. There is no enterprise login.
 
@@ -54,7 +54,7 @@ to 55432 and excludes 5432. Settings do not bind ports or connect to
 PostgreSQL. Managed storage requires explicit initialization below.
 
 Keep machine-specific files in ignored `.env` variants or `.local/`.
-Keep real credentials out of fixtures and the tracked example. Worker startup is deferred.
+Keep real credentials out of fixtures and the tracked example.
 
 ## Start and stop the local API
 
@@ -89,7 +89,8 @@ curl --noproxy '*' -i http://127.0.0.1:18080/api/v1/health/ready
 ```
 
 HTTP 200 with `{"status":"ready"}` verifies the selected runtime connection,
-revision 0003, active workspace and artifact RLS, artifact read access,
+revision 0004, workspace, operation and artifact RLS, artifact read access,
+operation status and admission grants,
 workspace read and insert grants,
 identity lookup, session insert and revocation privileges. HTTP 503 reports a
 safe problem if unavailable. The check neither migrates nor writes data.
@@ -113,12 +114,13 @@ HTTP status and response header. Use the code for program logic.
 | 429 | `rate_limited` | Retry after the indicated number of seconds |
 | 404 | `not_found` | Unknown route or missing resource |
 | 405 | `method_not_allowed` | Check the Allow header |
+| 409 | `http_409` | Workspace missing or idempotency key reused with different input |
 | 416 | `range_not_satisfiable` | No satisfiable bytes in a single range |
 | 422 | `validation_error` | Invalid request data |
 | 500 | `internal_error` | Unexpected failure before response headers |
 | 503 | `service_unavailable` | Dependency unavailable or artifact failed verification |
 
-[openapi.json](openapi.json) records health, authentication, workspace and artifact operations. No
+[openapi.json](openapi.json) records health, authentication, workspace, artifact and checksum operations. No
 interactive documentation or diagnostic routes are served. Liveness takes
 no request parameters, so it has no generated 422 response. The tests
 exercise validation and exceptions on isolated fixture routes. When adding
@@ -204,6 +206,15 @@ HBA file, creates two identity logins and reloads that cluster's rules.
 .venv/bin/python -I scripts/local_pg.py identity
 ```
 
+For new installations and upgrades from revision 0003, run the following
+once before migrating to 0004. It backs up the private HBA configuration,
+adds one independent SCRAM worker login per database and reloads the
+dedicated cluster only.
+
+```sh
+.venv/bin/python -I scripts/local_pg.py worker
+```
+
 Bootstrap steps refuse to overwrite existing credentials. If interrupted,
 inspect the private state before recovery. Do not reinitialize an existing
 cluster. The bootstrap administrator uses only the private Unix socket.
@@ -212,7 +223,7 @@ are enabled. The database cluster has its own random name in `.local/cluster`.
 Each connection checks it, the database name and the login before use.
 
 The two profiles use `a2md_dev` and `a2md_test`. Each has independent
-`<database>_migration`, `<database>_identity` and `<database>_runtime` login files under
+`<database>_migration`, `<database>_identity`, `<database>_worker` and `<database>_runtime` login files under
 `A2MD_CREDENTIAL_DIR` (default `.local`). Keep the directory at 0700 and
 files at 0600. Passwords are read only for the selected role and never
 placed in the engine URL. Local processes running under the same macOS
@@ -232,7 +243,7 @@ A2MD_PROFILE=development .venv/bin/alembic current
 A2MD_PROFILE=development .venv/bin/alembic check
 ```
 
-Revisions 0002 and 0003 are forward-only. Existing owners start disabled and retain
+Revisions 0002 through 0004 are forward-only. Existing owners start disabled and retain
 their workspaces. Revision 0001 permits downgrade only in an empty dedicated test database.
 The qualification cycle used `A2MD_PROFILE=test .venv/bin/alembic downgrade base`
 after checking the private data directory, database, empty tables and the
@@ -240,7 +251,8 @@ server system identifier against `pg_controldata`, then upgraded again.
 Never downgrade development or a populated test database.
 
 Run the separate integration suite only with both databases migrated and
-both artifact roots initialized as described below.
+both artifact roots initialized as described below. Stop any independent
+test workers first. The suite needs an idle test queue and runs serially.
 
 ```sh
 .venv/bin/python -I -m pytest -q integration --tb=no
@@ -387,7 +399,7 @@ does not coordinate across instances.
 ## Managed synthetic artifacts (M0.5)
 
 Use the dedicated PostgreSQL installation above and migrate both profiles
-to 0003. Database readiness checks schema and privileges. Actual metadata
+to 0004. Database readiness checks schema and privileges. Actual metadata
 and download requests verify storage separately. Artifact registration
 and recovery are restricted local administration commands using migration
 authority. The API runtime has SELECT under artifact RLS. The identity
@@ -509,3 +521,131 @@ at the limit for owner review. Tests exercise registration process kills,
 I/O errors, transaction failure and restart recovery. Power interruption,
 independent backup restoration, other filesystems and production storage
 remain unqualified. Local processes under the same OS account share trust.
+
+## Durable local checksum lane (M0.6)
+
+Prepare the worker login and upgrade both profiles with the Alembic commands
+above. From `backend/`, start the development API and worker in separate
+terminals. Either process can start first.
+
+```sh
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.api
+```
+
+```sh
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.worker
+```
+
+Use Ctrl-C in each process terminal to stop. The worker also accepts
+SIGTERM and finishes current bounded work before exit. For test use
+`A2MD_PROFILE=test` consistently. Database readiness checks the admission
+boundary and schema. Liveness and readiness make no worker availability claim.
+
+### Submit and read status
+
+Use an enabled synthetic owner with an initialized workspace. This example
+keeps the cookie, proof and key in memory. The same key must accompany a
+retry after a lost response. The example creates a fresh logical operation
+each time the script runs. Run with both development processes available.
+
+```sh
+.venv/bin/python -I - <<'PY'
+from pathlib import Path
+from uuid import uuid4
+import httpx
+import time
+
+origin = "http://127.0.0.1:18080"
+files = Path(".local").glob("development-orchard-" + "?" * 32 + ".invite")
+invite = max(files, key=lambda p: p.stat().st_mtime_ns)
+with httpx.Client(base_url=origin + "/api/v1/", headers={"Origin": origin}, trust_env=False) as c:
+    auth = c.post("auth/invitation", json={"invitation_code": invite.read_text().strip()})
+    auth.raise_for_status()
+    c.headers["X-CSRF-Token"] = auth.headers["X-CSRF-Token"]
+    try:
+        headers = {"Idempotency-Key": uuid4().hex}
+        body = {"fixture": "alpha"}
+        r = c.post("test-operations", json=body, headers=headers).raise_for_status()
+        uid = r.json()["operation_id"]
+        print(r.status_code, r.json()["state"])
+        for _ in range(20):
+            status = c.get("operations/" + uid).raise_for_status().json()
+            if status["state"] in ("succeeded", "failed"):
+                print(status["state"], status["result"], status["failure"])
+                break
+            time.sleep(0.5)
+        replay = c.post("test-operations", json=body, headers=headers).raise_for_status()
+        assert replay.status_code == 200 and replay.json()["operation_id"] == uid
+    finally:
+        c.post("auth/logout").raise_for_status()
+PY
+```
+
+POST /api/v1/test-operations accepts exactly one fixture field, alpha or
+beta. The only handler hashes the ASCII string `a2md:` followed by its
+fixture name with SHA-256. No artifact or provider is involved. The
+development/test route requires the existing session, exact Origin,
+X-CSRF-Token and one Idempotency-Key of 1–128 ASCII letters, digits or
+`._~-`. PostgreSQL stores a SHA-256 key digest scoped to owner and kind and
+a versioned fingerprint of the normalized fixture selection.
+
+A short transaction commits one logical operation and its unique work
+item before HTTP 202. Replays return 200 with the current representation,
+including after completion. Changed input or a missing workspace gives
+409. Capacity or database unavailability returns 503. GET
+/api/v1/operations/{id} requires the current owner's session. Foreign and
+missing IDs give 404. Status includes UTC times, queued/running/succeeded/
+failed state and a digest or safe failure code. Logging out, rotating an
+invitation or disabling an owner preserves acknowledged work. Disabled
+owners cannot admit or retrieve operations. Previously admitted local
+checksums may finish. Future external actions require fresh authorization.
+
+### Queue and authority
+
+The migration role owns the tables and three fixed SECURITY DEFINER
+functions with a pinned pg_catalog, pg_temp search path and qualified
+application objects. PUBLIC execution is revoked. The API role reads
+owner-filtered operations under RLS and executes admission with its trusted
+transaction-local owner. No API role reads work items. The identity role
+has no queue access. The separate worker login has no direct application
+table grants. Its scheduler function returns one eligible item's identity,
+owner, generation and fresh ticket. Only a live matching claim can resolve
+the fixture or renew, retry or complete through the execution function.
+The execution function derives ownership from the claimed row. A composite
+foreign key binds operation and work-item owners. Keep local credentials
+private. API and worker processes under one OS account share host trust.
+
+One transaction advisory lock serializes short lane mutations per database.
+The synthetic limits are 16 outstanding per owner, 32 per database, one
+active claim per owner and two globally within that database. Each worker
+runs one checksum at a time. Indexed polling selects the least recently
+served eligible owner, then the oldest available item, breaking ties by ID.
+Unserved owners go first. Deferred work does not block other eligible items.
+
+A2MD_POLL_SECONDS defaults to 1 (0.2–5), A2MD_LEASE_SECONDS to 15 (3–60),
+and A2MD_HEARTBEAT_SECONDS to 3 (0.25–15). At least three heartbeat
+intervals must fit a lease. The worker computes outside transactions.
+Database time controls expiry. Expired claims are reclaimed on polling.
+An explicit failure delays retry by one then two seconds. The third failed
+or expired claim ends in claims_exhausted. Terminal state and work closure
+commit together. Local computation may repeat. Only a current ticket and
+generation may publish a result. No remote exactly-once guarantee follows.
+
+### Recovery qualification
+
+With the migrated dedicated cluster running, leave port 18081 free and
+the test queue idle. Stop any existing test worker before these commands.
+
+```sh
+.venv/bin/python -I -m pytest -q integration/test_operations.py --tb=no
+.venv/bin/python -I integration/native_worker.py
+```
+
+The native harness starts its own test API and workers, exercises restart
+and heartbeat, and kills only its controlled children at three barriers.
+It leaves synthetic operation history in the test database. For a separate
+outage test, confirm cluster identity and PID first, admit queued work with
+no worker, then use the dedicated stop and start commands above. During
+downtime verify live 200, ready 503, admission 503 and delayed worker polling.
+After recovery check the original operation ID and result with a fresh
+worker. Never interrupt a shared cluster.

@@ -14,7 +14,7 @@ from a2md.config import Settings
 
 
 def database_engine(
-    settings: Settings, purpose: Literal["runtime", "migration", "identity"] = "runtime"
+    settings: Settings, purpose: Literal["runtime", "migration", "identity", "worker"] = "runtime"
 ):
     role = f"{settings.database}_{purpose}"
     timeout = settings.timeout_seconds
@@ -87,7 +87,11 @@ class Database:
                 # Resolve the actual columns and SELECT grant without loading any rows.
                 conn.exec_driver_sql("SELECT id, owner_id, created_at FROM workspaces LIMIT 0")
                 result = conn.exec_driver_sql("""
-                    SELECT version_num = '0003'
+                    SELECT version_num = '0004'
+                       AND row_security_active('public.operations')
+                       AND has_table_privilege('operations','SELECT')
+                       AND to_regclass('public.work_items') IS NOT NULL
+                       AND has_function_privilege('admit_checksum(text,text,text)','EXECUTE')
                        AND to_regclass('public.owners') IS NOT NULL
                        AND row_security_active('public.workspaces')
                        AND row_security_active('public.artifacts')

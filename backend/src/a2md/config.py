@@ -24,13 +24,18 @@ class Settings(BaseSettings):
     timeout_seconds: int = Field(default=3, ge=2, le=10)
     session_hours: int = Field(default=8, ge=1, le=24)
     login_limit: int = Field(default=20, ge=1, le=100)
+    poll_seconds: float = Field(default=1, ge=0.2, le=5)
+    lease_seconds: int = Field(default=15, ge=3, le=60)
+    heartbeat_seconds: float = Field(default=3, ge=0.25, le=15)
     credential_dir: Path = Path(".local")
 
     @property
     def database(self) -> str:
         return self.test_database if self.profile == "test" else self.development_database
 
-    def credential(self, purpose: Literal["migration", "runtime", "identity"]) -> SecretStr:
+    def credential(
+        self, purpose: Literal["migration", "runtime", "identity", "worker"]
+    ) -> SecretStr:
         path = self.credential_dir / f"{self.database}_{purpose}"
         if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
             raise ValueError("Missing or insecure local database credential")
@@ -41,6 +46,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_ports(self) -> Self:
+        if self.heartbeat_seconds * 3 > self.lease_seconds:
+            raise ValueError("At least three heartbeat intervals must fit inside a lease")
         ports = (self.development_port, self.regression_port, self.postgres_port)
         if max(ports) > 65535 or len(set(ports)) != len(ports):
             raise ValueError("Use three distinct TCP ports in the range 1–65535")
