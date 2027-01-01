@@ -13,6 +13,7 @@ from a2md.api import create_app
 from a2md.config import Settings
 from a2md.export_openapi import export
 
+READY = "/api/v1/health/ready"
 LIVE = "/api/v1/health/live"
 CONTRACT = Path(__file__).resolve().parents[1] / "openapi.json"
 CANARY = "synthetic-private-value"
@@ -71,7 +72,7 @@ async def test_factory_and_lifespan(app):
         assert correlation(await http.get(LIVE)) != correlation(response)
 
 
-async def test_head_fallback(app):
+async def test_head_liveness(app):
     async with client(app) as http:
         response = await http.head(LIVE)
     assert response.status_code == 200
@@ -178,8 +179,12 @@ async def test_openapi_contract(app):
     assert export() == CONTRACT.read_text()
     schema = app.openapi()
     assert schema == json.loads(CONTRACT.read_text())
-    assert set(schema["paths"]) == {LIVE}
-    assert set(schema["paths"][LIVE]) == {"get"}
+    assert set(schema["paths"]) == {LIVE, READY}
+    assert schema["paths"][LIVE]["head"]["operationId"] == "head_liveness"
+    readiness = schema["paths"][READY]["get"]
+    assert readiness["operationId"] == "get_database_readiness"
+    assert "application/problem+json" in readiness["responses"]["503"]["content"]
+    assert set(schema["paths"][LIVE]) == {"get", "head"}
     operation = schema["paths"][LIVE]["get"]
     assert operation["operationId"] == "get_liveness"
     assert set(operation["responses"]) == {"200", "500"}
@@ -192,3 +197,11 @@ async def test_openapi_contract(app):
     model = schema["components"]["schemas"][ref.split("/")[-1]]
     assert set(response.json()) == set(model["required"])
     assert model["properties"]["status"]["const"] == response.json()["status"]
+
+
+async def test_unconfigured_database_is_unavailable(tmp_path):
+    instance = create_app(Settings(profile="test", credential_dir=tmp_path))
+    async with instance.router.lifespan_context(instance), client(instance) as http:
+        assert_problem(await http.get(READY), 503, "service_unavailable")
+        assert (await http.get(LIVE)).status_code == 200
+    assert instance.state.db is None

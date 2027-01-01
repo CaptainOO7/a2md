@@ -1,14 +1,17 @@
 """Versioned HTTP boundary and native development launcher."""
 
+from contextlib import asynccontextmanager
+from threading import Lock
 from typing import Literal
 
 import uvicorn
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
 from a2md.config import Settings
+from a2md.database import Database
 from a2md.problems import (
     PROBLEM_JSON,
     REQUEST_ID,
@@ -46,14 +49,66 @@ class Liveness(BaseModel):
 async def live() -> Liveness:
     """Check process liveness without probing readiness or dependencies.
 
-    FastAPI also answers HEAD with GET headers and no response body.
+    The API also answers HEAD with GET headers and no response body.
     """
     return Liveness(status="ok")
+
+
+@router.head(
+    "/health/live",
+    operation_id="head_liveness",
+    response_class=Response,
+    responses={200: {"headers": _headers}},
+)
+async def head_live() -> Response:
+    """Return the liveness headers without a response body."""
+    return Response(
+        headers={"Content-Length": str(len(Liveness(status="ok").model_dump_json()))},
+        media_type="application/json",
+    )
+
+
+class Readiness(BaseModel):
+    status: Literal["ready"]
+
+
+@router.get(
+    "/health/ready",
+    operation_id="get_database_readiness",
+    responses={
+        200: {"headers": _headers},
+        503: {
+            "description": "Local database or initial schema unavailable",
+            "headers": _headers,
+            "content": {PROBLEM_JSON: {"schema": Problem.model_json_schema()}},
+        },
+    },
+)
+def ready(request: Request) -> Readiness:
+    """Check the local runtime database and initial schema only."""
+    state = request.app.state
+    with state.db_lock:
+        if state.db is None:
+            state.db = Database(state.settings)
+    if not state.db.ready():
+        raise HTTPException(503)
+    return Readiness(status="ready")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        yield
+    finally:
+        if app.state.db is not None:
+            app.state.db.close()
+            app.state.db = None
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="a2md API",
+        lifespan=lifespan,
         version="1.0.0-dev",
         description=(
             "All responses carry X-Request-ID. Routing errors (404, 405) and request "
@@ -64,6 +119,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redirect_slashes=False,
     )
     app.state.settings = settings if settings is not None else Settings()
+    app.state.db = None
+    app.state.db_lock = Lock()
     app.add_middleware(RequestBoundary)
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)

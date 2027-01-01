@@ -1,14 +1,15 @@
 """Local engineering settings. Callers explicitly select any dotenv file."""
 
+from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic.types import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="A2MD_", hide_input_in_errors=True)
+    model_config = SettingsConfigDict(env_prefix="A2MD_", hide_input_in_errors=True, frozen=True)
 
     profile: Literal["development", "test"] = "development"
     http_host: Literal["127.0.0.1"] = "127.0.0.1"
@@ -16,6 +17,25 @@ class Settings(BaseSettings):
     regression_port: PositiveInt = 18081
     postgres_host: Literal["127.0.0.1"] = "127.0.0.1"
     postgres_port: PositiveInt = 55432
+
+    development_database: Literal["a2md_dev"] = "a2md_dev"
+    test_database: Literal["a2md_test"] = "a2md_test"
+    pool_size: int = Field(default=4, ge=1, le=8)
+    timeout_seconds: int = Field(default=3, ge=2, le=10)
+    credential_dir: Path = Path(".local")
+
+    @property
+    def database(self) -> str:
+        return self.test_database if self.profile == "test" else self.development_database
+
+    def credential(self, purpose: Literal["migration", "runtime"]) -> SecretStr:
+        path = self.credential_dir / f"{self.database}_{purpose}"
+        if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
+            raise ValueError("Missing or insecure local database credential")
+        value = path.read_text().strip()
+        if not value:
+            raise ValueError("Empty local database credential")
+        return SecretStr(value)
 
     @model_validator(mode="after")
     def validate_ports(self) -> Self:
