@@ -2,6 +2,7 @@
 
 from alembic import context
 
+from a2md import identity  # noqa: F401 -- register identity metadata
 from a2md.config import Settings
 from a2md.database import database_engine
 from a2md.workspaces import Base

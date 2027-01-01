@@ -65,7 +65,13 @@ def owners(migration):
 
 def test_installed_schema(migration):
     schema = inspect(migration)
-    assert set(schema.get_table_names()) == {"owners", "workspaces", "alembic_version"}
+    assert set(schema.get_table_names()) == {
+        "owners",
+        "workspaces",
+        "alembic_version",
+        "invitations",
+        "app_sessions",
+    }
     for name, field in [("owners", "subject"), ("workspaces", "owner_id")]:
         assert schema.get_pk_constraint(name)["constrained_columns"] == ["id"]
         assert [field] in [u["column_names"] for u in schema.get_unique_constraints(name)]
@@ -78,7 +84,7 @@ def test_installed_schema(migration):
     )
     with migration.connect() as conn:
         assert (
-            conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0001"
+            conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0002"
         )
         assert set(
             conn.exec_driver_sql(
@@ -88,7 +94,7 @@ def test_installed_schema(migration):
 
 
 @pytest.mark.parametrize("profile", ["development", "test"])
-@pytest.mark.parametrize("purpose", ["runtime", "migration"])
+@pytest.mark.parametrize("purpose", ["runtime", "migration", "identity"])
 def test_login_boundaries(settings, profile, purpose):
     cfg = settings.model_copy(update={"profile": profile})
     engine = database_engine(cfg, purpose)
@@ -120,7 +126,9 @@ def test_login_boundaries(settings, profile, purpose):
                     "SELECT has_table_privilege('owners','SELECT')"
                 ).scalar()
         wrong = "a2md_dev" if profile == "test" else "a2md_test"
-        with pytest.raises(psycopg.OperationalError, match="permission denied for database"):
+        with pytest.raises(
+            psycopg.OperationalError, match="permission denied for database|no pg_hba.conf entry"
+        ):
             with psycopg.connect(
                 host="127.0.0.1",
                 port=55432,

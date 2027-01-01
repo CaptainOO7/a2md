@@ -22,13 +22,15 @@ class Settings(BaseSettings):
     test_database: Literal["a2md_test"] = "a2md_test"
     pool_size: int = Field(default=4, ge=1, le=8)
     timeout_seconds: int = Field(default=3, ge=2, le=10)
+    session_hours: int = Field(default=8, ge=1, le=24)
+    login_limit: int = Field(default=20, ge=1, le=100)
     credential_dir: Path = Path(".local")
 
     @property
     def database(self) -> str:
         return self.test_database if self.profile == "test" else self.development_database
 
-    def credential(self, purpose: Literal["migration", "runtime"]) -> SecretStr:
+    def credential(self, purpose: Literal["migration", "runtime", "identity"]) -> SecretStr:
         path = self.credential_dir / f"{self.database}_{purpose}"
         if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
             raise ValueError("Missing or insecure local database credential")

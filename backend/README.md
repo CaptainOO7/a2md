@@ -1,8 +1,8 @@
 # a2md backend development
 
-M0.3 adds PostgreSQL-backed private workspaces and database readiness.
+M0.4 adds local invitation login, durable sessions and private workspaces.
 The API can start and answer liveness without a database or credentials.
-There are no public workspace operations or authentication yet.
+Only development and test profiles are supported. There is no enterprise login.
 
 ## Install from the lock
 
@@ -69,7 +69,7 @@ access logs and proxy headers. Its default profile uses 127.0.0.1:18080.
 Set `A2MD_PROFILE=test` in the process environment to select the regression
 port instead. The launcher reads environment variables, without loading
 dotenv files. Tests can call `a2md.api.create_app(settings)` directly.
-FastAPI's standard lifespan handles startup and shutdown. The first readiness check creates a lazy runtime pool. Shutdown disposes it. Press Ctrl-C in the server terminal and
+FastAPI's standard lifespan handles startup and shutdown. Workspace and identity pools open lazily and close on shutdown. Press Ctrl-C in the server terminal and
 wait for shutdown to complete.
 
 While the default server runs, check it in another terminal:
@@ -89,8 +89,8 @@ curl --noproxy '*' -i http://127.0.0.1:18080/api/v1/health/ready
 ```
 
 HTTP 200 with `{"status":"ready"}` verifies the selected runtime connection,
-revision 0001, owner table presence, workspace columns, active RLS and
-the required workspace read and insert privileges. HTTP 503 reports a
+revision 0002, active workspace RLS, workspace read and insert grants,
+identity lookup, session insert and revocation privileges. HTTP 503 reports a
 safe problem if unavailable. The check neither migrates nor writes data.
 It does not test workers, external services or every schema constraint.
 
@@ -107,13 +107,16 @@ HTTP status and response header. Use the code for program logic.
 
 | Status | Code | Meaning |
 |---|---|---|
+| 401 | `unauthorized` | Missing, malformed, disabled, revoked or expired credentials or session |
+| 403 | `forbidden` | Origin, host, profile or CSRF check failed |
+| 429 | `rate_limited` | Retry after the indicated number of seconds |
 | 404 | `not_found` | Unknown route or missing resource |
 | 405 | `method_not_allowed` | Check the Allow header |
 | 422 | `validation_error` | Invalid request data |
 | 500 | `internal_error` | Unexpected failure before response headers |
 | 503 | `service_unavailable` | Database or initial schema unavailable |
 
-[openapi.json](openapi.json) records GET and HEAD liveness and GET readiness. No
+[openapi.json](openapi.json) records health, authentication and workspace operations. No
 interactive documentation or diagnostic routes are served. Liveness takes
 no request parameters, so it has no generated 422 response. The tests
 exercise validation and exceptions on isolated fixture routes. When adding
@@ -191,7 +194,15 @@ Prepare the new databases and roles once, after startup:
 .venv/bin/python -I scripts/local_pg.py prepare
 ```
 
-Both bootstrap steps refuse to overwrite existing credentials. If interrupted,
+On a fresh cluster or when upgrading from 0001, run this once after
+preparation and before migration. It backs up the dedicated cluster's
+HBA file, creates two identity logins and reloads that cluster's rules.
+
+```sh
+.venv/bin/python -I scripts/local_pg.py identity
+```
+
+Bootstrap steps refuse to overwrite existing credentials. If interrupted,
 inspect the private state before recovery. Do not reinitialize an existing
 cluster. The bootstrap administrator uses only the private Unix socket.
 SCRAM-SHA-256 is required on the socket and IPv4 loopback. Data checksums
@@ -199,7 +210,7 @@ are enabled. The database cluster has its own random name in `.local/cluster`.
 Each connection checks it, the database name and the login before use.
 
 The two profiles use `a2md_dev` and `a2md_test`. Each has independent
-`<database>_migration` and `<database>_runtime` login files under
+`<database>_migration`, `<database>_identity` and `<database>_runtime` login files under
 `A2MD_CREDENTIAL_DIR` (default `.local`). Keep the directory at 0700 and
 files at 0600. Passwords are read only for the selected role and never
 placed in the engine URL. Local processes running under the same macOS
@@ -219,7 +230,8 @@ A2MD_PROFILE=development .venv/bin/alembic current
 A2MD_PROFILE=development .venv/bin/alembic check
 ```
 
-Revision 0001 permits downgrade only in an empty dedicated test database.
+Revision 0002 is forward-only. Existing owners start disabled and retain
+their workspaces. Revision 0001 permits downgrade only in an empty dedicated test database.
 The qualification cycle used `A2MD_PROFILE=test .venv/bin/alembic downgrade base`
 after checking the private data directory, database, empty tables and the
 server system identifier against `pg_controldata`, then upgraded again.
@@ -228,7 +240,8 @@ Never downgrade development or a populated test database.
 Run the separate integration suite only with both databases migrated:
 
 ```sh
-.venv/bin/python -I -m pytest -q integration
+.venv/bin/python -I -m pytest -q integration --tb=no
+.venv/bin/python -I -m pytest -q integration/test_identity.py --tb=no
 ```
 
 It checks both login boundaries and inserts small synthetic fixtures in
@@ -270,3 +283,100 @@ access to a runtime login can set custom PostgreSQL settings, so the
 application must protect those logins and authenticate owner context.
 No browser input establishes that context. Future private tables require
 their own policies and tests.
+
+## Local invitations and private workspaces
+
+Use only synthetic labels. From `backend/` after upgrading, issue one
+credential per new owner. The restricted CLI uses migration authority.
+The API has no provisioning route.
+
+```sh
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.invitations issue orchard
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.invitations issue river
+```
+
+The CLI reports an exclusive 0600 file under the ignored 0700 credential
+directory. Never paste secrets into argv, logs, screenshots or browser
+storage. Use the latest issued file for the exact label. Old files remain
+private and become unusable after rotation. Lifecycle examples, to run
+only when intentionally changing the named owner's access, follow.
+
+```sh
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.invitations rotate orchard
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.invitations revoke orchard
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.invitations disable orchard
+```
+
+A unique `local:` subject maps to one owner UUID. Rotation serializes on
+that owner and replaces the credential without transferring ownership.
+Invitations are reusable for 30 days. Revocation permits later reissue.
+Disablement blocks reissue. Sessions expire absolutely after eight hours
+by default (`A2MD_SESSION_HOURS`, 1–24). On every protected request the
+database checks both expirations, both revocations and the enabled flag.
+A new login revokes the presented session and issues a fresh one.
+
+Both token types combine a UUID selector with 256 random secret bits.
+PostgreSQL stores the selector and SHA-256 of the ASCII string
+`a2md:<kind>:<full token>` with separate invitation and session domains.
+These are machine-generated high-entropy credentials. Verification uses
+`compare_digest`, including a dummy comparison for a missing selector.
+The CSRF proof is HMAC-SHA256 over `a2md:csrf:v1` keyed by the session
+token. Keep the returned proof in memory and recover it from GET /me.
+
+| Login | Scope in its own database |
+|---|---|
+| Bootstrap | Private socket administration and provisioning of database roles |
+| Migration | Table ownership, migrations and restricted synthetic identity administration |
+| Identity | Read owner ID, display name and enabled flag, read invitations, read and insert sessions, update only session revocation time |
+| Runtime | Read revision, read and initialize owner-scoped workspaces under RLS |
+
+Identity has cross-owner lookup authority and no workspace access.
+Table and column grants protect identity records from runtime and PUBLIC.
+The API passes only the session-derived UUID to the workspace transaction.
+Each connection pool has the configured bound independently.
+
+### Exercise the local API
+
+With the development launcher running, use an in-memory HTTPX cookie jar.
+Use separate browser profiles or clients for development and test because
+cookies are shared across ports on the same host. This example prints only
+status codes. It initializes a real synthetic workspace on first use.
+
+```sh
+.venv/bin/python -I - <<'PY'
+from pathlib import Path
+import httpx
+
+origin = "http://127.0.0.1:18080"
+files = Path(".local").glob("development-orchard-" + "?" * 32 + ".invite")
+invite = max(files, key=lambda p: p.stat().st_mtime_ns)
+with httpx.Client(base_url=origin + "/api/v1/", headers={"Origin": origin}, trust_env=False) as client:
+    login = client.post("auth/invitation", json={"invitation_code": invite.read_text().strip()})
+    print(login.raise_for_status().status_code)
+    me = client.get("me").raise_for_status()
+    client.headers["X-CSRF-Token"] = me.headers["X-CSRF-Token"]
+    print(me.status_code)
+    print(client.post("workspace/initialize").raise_for_status().status_code)
+    print(client.get("workspace").raise_for_status().status_code)
+    print(client.post("auth/logout").raise_for_status().status_code)
+PY
+```
+
+Private routes require the exact configured Host. POST requires a matching
+Origin including scheme and port. Authenticated POST also requires the
+session proof. No query fields are accepted. The host-only `a2md_session`
+cookie uses HttpOnly, SameSite=Strict and Path=/api/v1. Secure is required
+on HTTPS. Plain HTTP is allowed only on controlled IPv4 loopback.
+All responses use no-store. No cross-origin access is enabled.
+
+Login and GET /me return owner_id and display_name without creating data
+in the workspace. GET /workspace returns 404 until initialized. Empty-body
+POST /workspace/initialize returns workspace_id and owner_id with 201 on
+creation or 200 for the same workspace. Empty-body logout returns 204 and
+clears the cookie. Replay returns 401 and leaves the workspace intact.
+
+The process-local rolling window admits 20 validated login attempts per
+minute by default (`A2MD_LOGIN_LIMIT`, 1–100), including successes across
+all users. Each attempt ages out after 60 seconds. Restart resets the
+window. This shared limit can temporarily block other local users and
+does not coordinate across instances.

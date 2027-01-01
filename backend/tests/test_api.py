@@ -179,7 +179,25 @@ async def test_openapi_contract(app):
     assert export() == CONTRACT.read_text()
     schema = app.openapi()
     assert schema == json.loads(CONTRACT.read_text())
-    assert set(schema["paths"]) == {LIVE, READY}
+    private = {
+        "/api/v1/auth/invitation": ("post", "login_invitation"),
+        "/api/v1/auth/logout": ("post", "logout"),
+        "/api/v1/me": ("get", "get_me"),
+        "/api/v1/workspace": ("get", "get_workspace"),
+        "/api/v1/workspace/initialize": ("post", "initialize_workspace"),
+    }
+    assert set(schema["paths"]) == {LIVE, READY, *private}
+    assert schema["components"]["securitySchemes"]["Session"]["in"] == "cookie"
+    for path, (method, op_id) in private.items():
+        spec = schema["paths"][path][method]
+        assert spec["operationId"] == op_id
+        if op_id != "login_invitation":
+            assert spec["security"] == [{"Session": []}]
+        if method == "post":
+            expected = {"Origin"} if op_id == "login_invitation" else {"Origin", "X-CSRF-Token"}
+            assert {p["name"] for p in spec["parameters"] if p["required"]} == expected
+        for code in ("401", "403", "422", "503"):
+            assert set(spec["responses"][code]["content"]) == {"application/problem+json"}
     assert schema["paths"][LIVE]["head"]["operationId"] == "head_liveness"
     readiness = schema["paths"][READY]["get"]
     assert readiness["operationId"] == "get_database_readiness"

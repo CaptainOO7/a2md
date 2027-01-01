@@ -2,6 +2,7 @@
 
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -116,6 +117,42 @@ def prepare():
                 target.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(runtime))
 
 
+def prepare_identity():
+    """One-time addition for new and existing local clusters."""
+    hba = DATA / "pg_hba.conf"
+    with admin("postgres") as conn:
+        if any((ROOT / f"a2md_{env}_identity").exists() for env in ("dev", "test")):
+            raise SystemExit("Identity credentials already exist")
+        with (ROOT / "pg_hba.before-identity").open("xb") as backup, hba.open("rb") as src:
+            shutil.copyfileobj(src, backup)
+        rules = []
+        for db in ("a2md_dev", "a2md_test"):
+            role = db + "_identity"
+            password = secrets.token_hex(32)
+            write_new(role, password)
+            verifier = conn.pgconn.encrypt_password(password.encode(), role.encode()).decode()
+            login = sql.Identifier(role)
+            conn.execute(
+                sql.SQL(
+                    "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
+                    "NOBYPASSRLS PASSWORD {}"
+                ).format(login, sql.Literal(verifier))
+            )
+            conn.execute(
+                sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(db), login)
+            )
+            with admin(db) as target:
+                target.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(login))
+            rules.append(f"host {db} {role} 127.0.0.1/32 scram-sha-256\n")
+        with hba.open("a") as output:
+            output.writelines(rules)
+        if conn.execute(
+            "SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL"
+        ).fetchone()[0]:
+            raise SystemExit("Invalid private cluster authentication configuration")
+        conn.execute("SELECT pg_reload_conf()")
+
+
 if __name__ == "__main__":
     os.umask(0o077)
     if ROOT.is_symlink() or ROOT.stat().st_mode & 0o077:
@@ -124,5 +161,7 @@ if __name__ == "__main__":
         init()
     elif sys.argv[1:] == ["prepare"]:
         prepare()
+    elif sys.argv[1:] == ["identity"]:
+        prepare_identity()
     else:
-        raise SystemExit("Choose init or prepare")
+        raise SystemExit("Choose init, prepare or identity")

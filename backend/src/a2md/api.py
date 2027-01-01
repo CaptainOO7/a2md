@@ -8,16 +8,20 @@ import uvicorn
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from a2md.config import Settings
-from a2md.database import Database
+from a2md.identity import InvalidCredential
+from a2md.private_api import LoginWindow, database
+from a2md.private_api import router as private_router
 from a2md.problems import (
     PROBLEM_JSON,
     REQUEST_ID,
     Problem,
     RequestBoundary,
     http_error,
+    problem,
     validation_error,
 )
 
@@ -85,12 +89,8 @@ class Readiness(BaseModel):
     },
 )
 def ready(request: Request) -> Readiness:
-    """Check the local runtime database and initial schema only."""
-    state = request.app.state
-    with state.db_lock:
-        if state.db is None:
-            state.db = Database(state.settings)
-    if not state.db.ready():
+    """Check workspace and identity database access and schema revision 0002."""
+    if not database(request).ready():
         raise HTTPException(503)
     return Readiness(status="ready")
 
@@ -119,12 +119,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redirect_slashes=False,
     )
     app.state.settings = settings if settings is not None else Settings()
+    app.state.logins = LoginWindow(app.state.settings.login_limit)
     app.state.db = None
     app.state.db_lock = Lock()
     app.add_middleware(RequestBoundary)
     app.add_exception_handler(HTTPException, http_error)
     app.add_exception_handler(RequestValidationError, validation_error)
+
+    @app.exception_handler(InvalidCredential)
+    async def unauthorized(request: Request, exc: InvalidCredential):
+        return problem(request, 401, {"WWW-Authenticate": "Session"})
+
+    @app.exception_handler(SQLAlchemyError)
+    async def unavailable(request: Request, exc: SQLAlchemyError):
+        return problem(request, 503)
+
     app.include_router(router)
+    app.include_router(private_router)
     return app
 
 

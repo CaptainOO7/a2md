@@ -18,6 +18,7 @@ class Owner(Base):
     __tablename__ = "owners"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    enabled: Mapped[bool] = mapped_column(server_default="false")
     subject: Mapped[str] = mapped_column(String(128), unique=True)
     display_name: Mapped[str] = mapped_column(String(128))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -35,6 +36,10 @@ class Workspaces:
     def __init__(self, db: Database, owner: UUID):
         self.db = db
         self.owner = owner
+
+    def current(self) -> Workspace | None:
+        with self.db.transaction(self.owner) as session:
+            return session.scalar(select(Workspace).where(Workspace.owner_id == self.owner))
 
     def get(self, workspace_id: UUID) -> Workspace | None:
         with self.db.transaction(self.owner) as session:

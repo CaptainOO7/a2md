@@ -27,6 +27,9 @@ class Problem(BaseModel):
 
 
 _ERRORS = {
+    401: ("unauthorized", "Valid authentication is required."),
+    403: ("forbidden", "This request is not allowed."),
+    429: ("rate_limited", "Please retry later."),
     404: ("not_found", "The requested resource was not found."),
     405: ("method_not_allowed", "This method is not allowed for the resource."),
     422: ("validation_error", "The request did not pass validation."),
@@ -86,6 +89,7 @@ class RequestBoundary:
             if message["type"] == "http.response.start":
                 started = True
                 MutableHeaders(scope=message)[REQUEST_ID] = request_id
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
                 status = message["status"]
                 if status >= 400:
                     level = logging.ERROR if status >= 500 else logging.WARNING

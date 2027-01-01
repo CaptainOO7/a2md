@@ -13,15 +13,20 @@ from sqlalchemy.pool import NullPool
 from a2md.config import Settings
 
 
-def database_engine(settings: Settings, purpose: Literal["runtime", "migration"] = "runtime"):
+def database_engine(
+    settings: Settings, purpose: Literal["runtime", "migration", "identity"] = "runtime"
+):
     role = f"{settings.database}_{purpose}"
     timeout = settings.timeout_seconds
 
     def connect():
-        password = settings.credential(purpose)
-        marker = (settings.credential_dir / "cluster").read_text().strip()
+        try:
+            password = settings.credential(purpose)
+            marker = (settings.credential_dir / "cluster").read_text().strip()
+        except OSError, ValueError:
+            raise SQLAlchemyError("Database configuration unavailable") from None
         if not marker.startswith("a2md_"):
-            raise ValueError("Invalid cluster marker")
+            raise SQLAlchemyError("Invalid cluster marker")
         conn = psycopg.connect(
             host=settings.postgres_host,
             hostaddr=settings.postgres_host,
@@ -38,7 +43,7 @@ def database_engine(settings: Settings, purpose: Literal["runtime", "migration"]
                     "SELECT current_database(), current_user, current_setting('cluster_name')"
                 ).fetchone()
                 if identity != (settings.database, role, marker):
-                    raise RuntimeError("Unexpected local PostgreSQL identity")
+                    raise SQLAlchemyError("Unexpected local PostgreSQL identity")
         except BaseException:
             conn.close()
             raise
@@ -63,6 +68,7 @@ def database_engine(settings: Settings, purpose: Literal["runtime", "migration"]
 class Database:
     def __init__(self, settings: Settings):
         self.engine = database_engine(settings)
+        self.identity = database_engine(settings, "identity")
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
 
     @contextmanager
@@ -81,15 +87,31 @@ class Database:
                 # Resolve the actual columns and SELECT grant without loading any rows.
                 conn.exec_driver_sql("SELECT id, owner_id, created_at FROM workspaces LIMIT 0")
                 result = conn.exec_driver_sql("""
-                    SELECT version_num = '0001'
+                    SELECT version_num = '0002'
                        AND to_regclass('public.owners') IS NOT NULL
                        AND row_security_active('public.workspaces')
                        AND has_column_privilege('public.workspaces','owner_id','INSERT')
                     FROM public.alembic_version
                 """)
-                return result.scalar_one() is True
+                if result.scalar_one() is not True:
+                    return False
+            with self.identity.connect() as conn:
+                conn.exec_driver_sql("""
+                    SELECT o.enabled, o.display_name, i.verifier, s.verifier, s.revoked_at
+                    FROM owners o JOIN invitations i ON i.owner_id=o.id
+                    JOIN app_sessions s ON s.invitation_id=i.id AND s.owner_id=o.id
+                    WHERE false
+                """)
+                return (
+                    conn.exec_driver_sql("""
+                    SELECT has_table_privilege('app_sessions','INSERT')
+                       AND has_column_privilege('app_sessions','revoked_at','UPDATE')
+                """).scalar_one()
+                    is True
+                )
         except SQLAlchemyError, OSError, ValueError, RuntimeError:
             return False
 
     def close(self):
         self.engine.dispose()
+        self.identity.dispose()
