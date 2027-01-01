@@ -1,6 +1,6 @@
 # a2md backend development
 
-M0.4 adds local invitation login, durable sessions and private workspaces.
+M0.5 adds private immutable synthetic artifacts to authenticated workspaces.
 The API can start and answer liveness without a database or credentials.
 Only development and test profiles are supported. There is no enterprise login.
 
@@ -51,7 +51,7 @@ Use `A2MD_PROFILE=development` for port 18080 or `A2MD_PROFILE=test` for
 regression port 18081. Both profiles use IPv4 loopback only. All three
 configured ports must be distinct. The PostgreSQL port defaults
 to 55432 and excludes 5432. Settings do not bind ports or connect to
-PostgreSQL. Artifact roots remain future work.
+PostgreSQL. Managed storage requires explicit initialization below.
 
 Keep machine-specific files in ignored `.env` variants or `.local/`.
 Keep real credentials out of fixtures and the tracked example. Worker startup is deferred.
@@ -89,7 +89,8 @@ curl --noproxy '*' -i http://127.0.0.1:18080/api/v1/health/ready
 ```
 
 HTTP 200 with `{"status":"ready"}` verifies the selected runtime connection,
-revision 0002, active workspace RLS, workspace read and insert grants,
+revision 0003, active workspace and artifact RLS, artifact read access,
+workspace read and insert grants,
 identity lookup, session insert and revocation privileges. HTTP 503 reports a
 safe problem if unavailable. The check neither migrates nor writes data.
 It does not test workers, external services or every schema constraint.
@@ -112,11 +113,12 @@ HTTP status and response header. Use the code for program logic.
 | 429 | `rate_limited` | Retry after the indicated number of seconds |
 | 404 | `not_found` | Unknown route or missing resource |
 | 405 | `method_not_allowed` | Check the Allow header |
+| 416 | `range_not_satisfiable` | No satisfiable bytes in a single range |
 | 422 | `validation_error` | Invalid request data |
 | 500 | `internal_error` | Unexpected failure before response headers |
-| 503 | `service_unavailable` | Database or initial schema unavailable |
+| 503 | `service_unavailable` | Dependency unavailable or artifact failed verification |
 
-[openapi.json](openapi.json) records health, authentication and workspace operations. No
+[openapi.json](openapi.json) records health, authentication, workspace and artifact operations. No
 interactive documentation or diagnostic routes are served. Liveness takes
 no request parameters, so it has no generated 422 response. The tests
 exercise validation and exceptions on isolated fixture routes. When adding
@@ -230,14 +232,15 @@ A2MD_PROFILE=development .venv/bin/alembic current
 A2MD_PROFILE=development .venv/bin/alembic check
 ```
 
-Revision 0002 is forward-only. Existing owners start disabled and retain
+Revisions 0002 and 0003 are forward-only. Existing owners start disabled and retain
 their workspaces. Revision 0001 permits downgrade only in an empty dedicated test database.
 The qualification cycle used `A2MD_PROFILE=test .venv/bin/alembic downgrade base`
 after checking the private data directory, database, empty tables and the
 server system identifier against `pg_controldata`, then upgraded again.
 Never downgrade development or a populated test database.
 
-Run the separate integration suite only with both databases migrated:
+Run the separate integration suite only with both databases migrated and
+both artifact roots initialized as described below.
 
 ```sh
 .venv/bin/python -I -m pytest -q integration --tb=no
@@ -328,7 +331,7 @@ token. Keep the returned proof in memory and recover it from GET /me.
 | Bootstrap | Private socket administration and provisioning of database roles |
 | Migration | Table ownership, migrations and restricted synthetic identity administration |
 | Identity | Read owner ID, display name and enabled flag, read invitations, read and insert sessions, update only session revocation time |
-| Runtime | Read revision, read and initialize owner-scoped workspaces under RLS |
+| Runtime | Read revision, read and initialize workspaces and read artifacts under owner RLS |
 
 Identity has cross-owner lookup authority and no workspace access.
 Table and column grants protect identity records from runtime and PUBLIC.
@@ -380,3 +383,129 @@ minute by default (`A2MD_LOGIN_LIMIT`, 1–100), including successes across
 all users. Each attempt ages out after 60 seconds. Restart resets the
 window. This shared limit can temporarily block other local users and
 does not coordinate across instances.
+
+## Managed synthetic artifacts (M0.5)
+
+Use the dedicated PostgreSQL installation above and migrate both profiles
+to 0003. Database readiness checks schema and privileges. Actual metadata
+and download requests verify storage separately. Artifact registration
+and recovery are restricted local administration commands using migration
+authority. The API runtime has SELECT under artifact RLS. The identity
+login has no artifact grants. No public import or upload route exists.
+
+### One-time setup
+
+From `backend/`, keep the default ignored credential directory on the
+qualified local Mac volume. Each profile has a separate 0700 directory.
+The private marker binds the cluster name, profile and directory inode.
+Initialize once per empty profile. Never replace a missing populated root.
+
+```sh
+A2MD_PROFILE=test .venv/bin/python -I -m a2md.fixtures init
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.fixtures init
+```
+
+Use the invitation flow above for both labels, including workspace
+initialization. Each registration prints a new artifact UUID and stores
+an independent 65,536-byte synthetic object. Keep the returned UUID for
+the retrieval example. No paths, URLs or caller-supplied bytes are accepted.
+
+```sh
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.fixtures status
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.fixtures register orchard
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.fixtures register river
+```
+
+The synthetic budget is split into two fixed 32 MiB partitions to bound
+combined use at 64 MiB without cross-database access. Each owner has
+16 MiB and each fixture at most 1 MiB. The 75% warning and 90% critical
+levels apply independently to the filesystem and each managed partition.
+At critical managed usage new reservations stop. Physical utilization
+is critical on the qualification host. Only this synthetic mechanism
+can admit at critical physical utilization, subject to 10 GiB remaining
+after pending bytes and the new allocation. Ordinary admission is disabled.
+The admission snapshot records free bytes and both levels. External disk
+consumption can change after the check.
+
+### Authorized reads
+
+Start the native development API as above. To retrieve an orchard object,
+set ARTIFACT_ID in the shell to its returned UUID. This client prints status codes and
+verifies bytes in memory. No raw credentials or content are printed.
+
+```sh
+.venv/bin/python -I - <<'PY'
+from pathlib import Path
+from uuid import UUID
+import os
+import hashlib
+import httpx
+
+uid = UUID(os.environ["ARTIFACT_ID"])
+origin = "http://127.0.0.1:18080"
+files = Path(".local").glob("development-orchard-" + "?" * 32 + ".invite")
+invite = max(files, key=lambda p: p.stat().st_mtime_ns)
+with httpx.Client(base_url=origin + "/api/v1/", headers={"Origin": origin}, trust_env=False) as c:
+    auth = c.post("auth/invitation", json={"invitation_code": invite.read_text().strip()})
+    auth.raise_for_status()
+    try:
+        path = f"artifacts/{uid}"
+        meta = c.get(path).raise_for_status()
+        full = c.get(path + "/content").raise_for_status()
+        part = c.get(path + "/content", headers={"Range": "bytes=0-7"}).raise_for_status()
+        head = c.head(path + "/content").raise_for_status()
+        assert hashlib.sha256(full.content).hexdigest() == meta.json()["sha256"]
+        assert part.status_code == 206 and part.content == full.content[:8]
+        assert not head.content
+        print(meta.status_code, full.status_code, part.status_code, head.status_code)
+    finally:
+        c.post("auth/logout", headers={"X-CSRF-Token": auth.headers["X-CSRF-Token"]}).raise_for_status()
+PY
+```
+
+The current session supplies the owner. Foreign and absent UUIDs give 404
+before any file or Range check. Metadata includes the ID, size, SHA-256,
+media type, UTC creation time and available state. The API verifies the
+complete bounded object before serving even a range. Content streams from
+the same open handle in at most 16 KiB chunks as a no-store, nosniff
+binary attachment. HEAD ignores Range and returns full headers only.
+GET accepts one bounded, open-ended or suffix byte range (206). A single
+unsatisfiable interval returns 416 with the authorized size. Malformed,
+unknown-unit or multiple ranges are ignored (200). A missing or invalid
+accepted object fails closed with 503.
+
+### Publication and recovery
+
+A private directory lock serializes registrations and reconciliation.
+A short PostgreSQL table lock protects aggregate quota checks and the
+committed reserved intent. A workspace owner foreign key fixes ownership.
+Generated UUID keys are checked before descriptor-relative access. Staging
+uses exclusive creation and records the inode before writing. Read-only
+0400 content is flushed with fsync and Darwin F_FULLFSYNC. Publication
+verifies the size and digest and uses renameatx_np with RENAME_EXCL on the
+same filesystem. Directory fsync and final verification precede the
+available-state commit. Only that commit permits acknowledgment.
+
+After interruption reconcile before retrying. A new registration always
+creates a new ID. Use status to inspect aggregate byte counts by state.
+
+```sh
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.fixtures recover
+A2MD_PROFILE=test .venv/bin/python -I -m a2md.fixtures recover
+A2MD_PROFILE=test .venv/bin/python -I -m a2md.fixtures status
+.venv/bin/python -I -m pytest -q integration/test_artifacts.py --tb=no
+```
+
+An empty intent or safely identified partial stage becomes released.
+Verified staging completes publication. A verified published inode with
+a pending intent completes acceptance. An ambiguous collision stays
+blocked for inspection. Invalid accepted bytes become unavailable and
+retain their charge. Recovery never deletes accepted files or sweeps
+unknown paths. Only released intents stop counting against quota.
+
+Integration tests deliberately leave bounded synthetic rows, including
+blocked and invalid cases. Monitor capacity before repeating them. Stop
+at the limit for owner review. Tests exercise registration process kills,
+I/O errors, transaction failure and restart recovery. Power interruption,
+independent backup restoration, other filesystems and production storage
+remain unqualified. Local processes under the same OS account share trust.

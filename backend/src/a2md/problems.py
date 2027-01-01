@@ -32,6 +32,7 @@ _ERRORS = {
     429: ("rate_limited", "Please retry later."),
     404: ("not_found", "The requested resource was not found."),
     405: ("method_not_allowed", "This method is not allowed for the resource."),
+    416: ("range_not_satisfiable", "The requested range is unavailable."),
     422: ("validation_error", "The request did not pass validation."),
     503: ("service_unavailable", "The service is temporarily unavailable."),
     500: ("internal_error", "The server could not complete the request."),

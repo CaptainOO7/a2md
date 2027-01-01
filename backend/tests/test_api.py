@@ -186,7 +186,13 @@ async def test_openapi_contract(app):
         "/api/v1/workspace": ("get", "get_workspace"),
         "/api/v1/workspace/initialize": ("post", "initialize_workspace"),
     }
-    assert set(schema["paths"]) == {LIVE, READY, *private}
+    assert set(schema["paths"]) == {
+        LIVE,
+        READY,
+        *private,
+        "/api/v1/artifacts/{id}",
+        "/api/v1/artifacts/{id}/content",
+    }
     assert schema["components"]["securitySchemes"]["Session"]["in"] == "cookie"
     for path, (method, op_id) in private.items():
         spec = schema["paths"][path][method]

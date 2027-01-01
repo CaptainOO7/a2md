@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
+from a2md.artifact_api import router as artifact_router
 from a2md.config import Settings
 from a2md.identity import InvalidCredential
 from a2md.private_api import LoginWindow, database
@@ -89,7 +90,7 @@ class Readiness(BaseModel):
     },
 )
 def ready(request: Request) -> Readiness:
-    """Check workspace and identity database access and schema revision 0002."""
+    """Check workspace, artifact and identity database access and schema revision 0003."""
     if not database(request).ready():
         raise HTTPException(503)
     return Readiness(status="ready")
@@ -136,6 +137,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(router)
     app.include_router(private_router)
+    app.include_router(artifact_router)
     return app
 
 

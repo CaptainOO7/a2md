@@ -87,9 +87,11 @@ class Database:
                 # Resolve the actual columns and SELECT grant without loading any rows.
                 conn.exec_driver_sql("SELECT id, owner_id, created_at FROM workspaces LIMIT 0")
                 result = conn.exec_driver_sql("""
-                    SELECT version_num = '0002'
+                    SELECT version_num = '0003'
                        AND to_regclass('public.owners') IS NOT NULL
                        AND row_security_active('public.workspaces')
+                       AND row_security_active('public.artifacts')
+                       AND has_table_privilege('artifacts','SELECT')
                        AND has_column_privilege('public.workspaces','owner_id','INSERT')
                     FROM public.alembic_version
                 """)

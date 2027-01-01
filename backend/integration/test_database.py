@@ -71,6 +71,7 @@ def test_installed_schema(migration):
         "alembic_version",
         "invitations",
         "app_sessions",
+        "artifacts",
     }
     for name, field in [("owners", "subject"), ("workspaces", "owner_id")]:
         assert schema.get_pk_constraint(name)["constrained_columns"] == ["id"]
@@ -84,7 +85,7 @@ def test_installed_schema(migration):
     )
     with migration.connect() as conn:
         assert (
-            conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0002"
+            conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0003"
         )
         assert set(
             conn.exec_driver_sql(
