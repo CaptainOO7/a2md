@@ -1,5 +1,5 @@
 // Invoke with the absolute path to the other browser's backup suite download.
-module.exports = async ({ js, click, fs, call, shot, size, open, wait, assert, intercept }) => {
+module.exports = async ({ baseURL, js, click, fs, call, shot, size, open, wait, assert, intercept }) => {
   const file = process.argv[3];
   assert(require('node:path').isAbsolute(file), 'Supply an absolute fixture backup path');
   const backup = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -69,7 +69,7 @@ module.exports = async ({ js, click, fs, call, shot, size, open, wait, assert, i
       return url === scripts[1] && seen.length <= drops + 1;
     });
     if (drops === 2) {
-      await call('Page.navigate', { url: 'http://127.0.0.1:8000/' });
+      await call('Page.navigate', { url: baseURL });
       await until('document.querySelector("#storage-warning")?.textContent.includes("Reload to try again")');
       assert(await js('!document.querySelector(".main") && !document.querySelector("#storage-warning").hidden'));
     } else {
