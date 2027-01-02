@@ -1,6 +1,6 @@
 # a2md backend development
 
-M0.6 adds a durable local checksum worker to authenticated private workspaces.
+M0.7 connects the buildless V1.0 workspace to the same-origin API.
 The API can start and answer liveness without a database or credentials.
 Only development and test profiles are supported. There is no enterprise login.
 
@@ -649,3 +649,102 @@ no worker, then use the dedicated stop and start commands above. During
 downtime verify live 200, ready 503, admission 503 and delayed worker polling.
 After recovery check the original operation ID and result with a fresh
 worker. Never interrupt a shared cluster.
+
+## Authenticated frontend (M0.7)
+
+Use the repository checkout with the editable installation. Run commands
+from `backend/`. Complete the private cluster setup and migrations through
+0004 above. For an existing installation, verify port 55432 is free and
+start only this dedicated cluster.
+
+```sh
+.local/pg17/bin/pg_ctl -D "$PWD/.local/data" -l "$PWD/.local/postgres.log" -w -t 15 start
+```
+
+Start the development application in its own terminal after checking port
+18080. The worker remains independent and is optional for the shell.
+
+```sh
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.api
+```
+
+```sh
+A2MD_PROFILE=development .venv/bin/python -I -m a2md.worker
+```
+
+Open [the development workspace](http://127.0.0.1:18080/) in a dedicated
+local browser profile. Use an active synthetic invitation issued with the
+restricted CLI above. Enter it only in the protected invitation field.
+Decline any browser offer to save it. Sign out before sharing the browser.
+Use separate profiles for different owners and environments because
+cookies can cross ports on one host.
+
+FastAPI serves `web/v1/index.html` at the root and four specific assets.
+The original `web/index.html` remains the static prototype. Its bootstrap,
+browser data, sample documents, backups and simulations never initialize
+in V1.0. The V1.0 client checks /me, obtains the CSRF header, initializes
+with an empty POST and verifies the returned owner and workspace against
+GET /workspace. It stores no identity, invitation, workspace or proof in
+browser storage. The HttpOnly cookie is managed by the browser.
+
+The shell shows the current display name and private empty document area.
+It supports keyboard sign-in, navigation collapse, Refresh and Sign out.
+API liveness and database readiness appear separately with the check time
+in Asia/Shanghai. While visible, the authenticated page rechecks access
+and availability every 30 seconds. Returning to the tab revalidates the
+session. Reads have one retry for transient errors and a six-second
+deadline per attempt. Mutations are never automatically retried.
+If sign-out is unconfirmed, keep the browser private, check the session
+when service returns and sign out again if still authenticated.
+
+Import, conversion, review and delivery remain unavailable. There is no
+worker diagnostic in the workspace. The existing controlled checksum API
+and its qualification procedure are documented above.
+
+### Browser regression
+
+Run the deterministic suites from the repository root.
+
+```sh
+node --test tests/*.test.cjs
+```
+
+For authenticated browser qualification, use the dedicated local cluster
+with no other workloads. Leave 18081 free. Stop development and test
+servers and workers first. The driver starts its own test API, creates
+synthetic test owners, runs Chrome and Edge in disposable profiles and
+prints the private screenshot directory. Chrome deliberately stops and
+restarts the verified dedicated cluster twice. Both databases are briefly
+unavailable during this test. The driver leaves the cluster running.
+Run from `backend/`.
+
+```sh
+.venv/bin/python -I integration/browser_workspace.py
+```
+
+Pass `chrome` or `edge` as a final argument to select one browser. The
+test controller passes ephemeral invitations over a private pipe. Never
+enable raw CDP logging or capture the invitation while entering it.
+
+For prototype regression, serve only the web directory on a free loopback
+port. From the repository root, run the following in separate terminals.
+
+```sh
+backend/.venv/bin/python -I -m http.server 18082 --bind 127.0.0.1 --directory web
+```
+
+```sh
+A2MD_ORIGIN=http://127.0.0.1:18082 node tests/browser.cjs interaction
+```
+
+The prototype harness retains its original default port 8000 when no
+override is set. Use the explicit override above to avoid existing
+listeners. The hosted Pages opt-in remains separate.
+
+Stop only the servers and worker you started with Ctrl-C in their own
+terminals. After confirming the private cluster identity and ensuring no
+other work is active, shut it down with the dedicated pg_ctl command.
+
+```sh
+.local/pg17/bin/pg_ctl -D "$PWD/.local/data" -m fast -w -t 15 stop
+```

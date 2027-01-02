@@ -5,9 +5,10 @@ const path = require('node:path');
 const suite = process.argv[2];
 const baseURL = suite === 'hosted' && process.env.A2MD_PAGES === '1'
   ? 'https://captainoo7.github.io/a2md/'
-  : 'http://127.0.0.1:8000/';
+  : require('./origin.cjs')(process.env.A2MD_ORIGIN);
 if (
   ![
+    'authenticated',
     'hosted',
     'review',
     'interaction',
@@ -32,7 +33,7 @@ if (
   ].includes(suite)
 )
   throw Error(
-    'Choose hosted, compatibility, review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
+    'Choose authenticated, hosted, compatibility, review, interaction, gallery, verification, review-gallery, delivery, delivery-gallery, library, library-gallery, settings, settings-gallery, backup, performance, zoom, accessibility, responsive, consolidation, consolidation-gallery or acceptance-gallery',
   );
 const browser = process.env.A2MD_BROWSER || 'chrome';
 assert(['chrome', 'edge'].includes(browser), 'A2MD_BROWSER must be chrome or edge');
@@ -91,6 +92,7 @@ chrome.on('exit', () => {
     process.exitCode = 1;
   }
 });
+const responses = [];
 let interceptScript;
 let buf = '',
   id = 0,
@@ -108,8 +110,12 @@ chrome.stdio[4].setEncoding('utf8').on('data', (d) => {
       )
     )
       throw Error('Unexpected external request');
+    if (suite === 'authenticated' && o.method === 'Network.responseReceived') {
+      const { url, status } = o.params.response;
+      if (url.startsWith(baseURL)) responses.push([new URL(url).pathname, status]);
+    }
     if (o.method === 'Runtime.exceptionThrown') {
-      console.error(o.params.exceptionDetails);
+      console.error(suite === 'authenticated' ? 'Application exception' : o.params.exceptionDetails);
       process.exitCode = 1;
     }
     if (o.method === 'Fetch.requestPaused') {
@@ -143,7 +149,7 @@ const js = async (expression) => {
 async function intercept(fail) {
   interceptScript = fail;
   await call('Fetch.enable', {
-    patterns: [{ urlPattern: 'http://127.0.0.1:8000/*.js', resourceType: 'Script' }],
+    patterns: [{ urlPattern: baseURL + '*.js', resourceType: 'Script' }],
   });
   return () => call('Fetch.disable');
 }
@@ -194,10 +200,11 @@ async function click(action) {
   if (suite !== 'zoom') await size(1920, 1080);
   await open();
 
-  await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs, intercept, baseURL });
+  await require('./' + suite + '.cjs')({ js, call, wait, size, shot, open, click, assert, fs, intercept, baseURL, responses });
 })()
   .catch((e) => {
-    console.error(e);
+    if (suite === 'authenticated') console.error('Failed authenticated check', e.stack?.split('\n').find(line => line.includes('authenticated.cjs')) || 'browser');
+    else console.error(e);
     process.exitCode = 1;
   })
   .finally(() => chrome.kill());

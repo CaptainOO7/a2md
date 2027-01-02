@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException
 
 from a2md.artifact_api import router as artifact_router
 from a2md.config import Settings
+from a2md.frontend import router as frontend_router
 from a2md.identity import InvalidCredential
 from a2md.operation_api import router as operation_router
 from a2md.private_api import LoginWindow, database
@@ -141,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(artifact_router)
     if app.state.settings.profile in {"development", "test"}:
         app.include_router(operation_router)
+        app.include_router(frontend_router)
     return app
 
 

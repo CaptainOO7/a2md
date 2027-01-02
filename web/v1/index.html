@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>a2md — Private workspace</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/workspace.css">
+  <script type="module" src="/assets/workspace.mjs"></script>
+</head>
+<body class="v1" data-state="loading">
+  <div class="app">
+    <header class="top">
+      <div class="top-left">
+        <button class="iconbtn" id="toggle" hidden aria-controls="nav" aria-expanded="true" aria-label="Toggle navigation">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
+        <div class="brand"><svg viewBox="0 0 24 24" width="25" height="26" aria-hidden="true">
+          <path fill="#686AE8" d="M2 1h12l6 6v15H2z"/><path stroke="white" fill="none" stroke-width="2" d="M13 2v6h6M6 14h12m-4-4 4 4-4 4"/>
+        </svg><span>a<em>2</em>md</span></div>
+        <span class="crumb">Document workspace</span>
+      </div>
+      <div class="top-right">
+        <span class="environment">Development</span>
+        <div class="inline" id="account" hidden>
+          <span class="avatar" aria-hidden="true"></span><strong id="name"></strong>
+          <button class="secondary" id="logout">Sign out</button>
+        </div>
+      </div>
+    </header>
+    <div class="shell">
+      <nav class="sidebar" id="nav" aria-label="Navigation" hidden>
+        <button class="primary" disabled aria-label="New document unavailable"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="label">New document</span></button>
+        <div class="nav-list">
+          <a class="nav active" href="#workspace" aria-current="page" aria-label="Workspace"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="label">Workspace</span></a>
+          <button class="nav" disabled aria-label="Documents unavailable"><svg class="icon" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 13h8m-8 4h6"/></svg><span class="label">Documents</span></button>
+          <button class="nav" disabled aria-label="History unavailable"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.5 6.2M3 5v7h7M12 7v5l3 2"/></svg><span class="label">History</span></button>
+          <button class="nav" disabled aria-label="Cloud files unavailable"><svg class="icon" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8z"/></svg><span class="label">Cloud files</span></button>
+        </div>
+      </nav>
+      <main class="main">
+        <section id="gate" aria-labelledby="title">
+          <div class="access">
+            <svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>
+            <h1 id="title" tabindex="-1">Checking your session…</h1>
+            <p id="message" role="status"></p>
+            <form hidden autocomplete="off">
+              <label for="invite">Invitation code</label>
+              <input id="invite" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128" required placeholder="Enter your invitation code">
+              <button class="primary" type="submit">Sign in <svg class="icon" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+            </form>
+            <button id="retry" class="secondary" hidden>Check session again</button>
+            <small id="reference"></small>
+          </div>
+        </section>
+        <section id="workspace" hidden tabindex="-1" aria-labelledby="heading">
+          <div class="main-head">
+            <div><h1 id="heading">Workspace</h1><span class="sub">Private · Only you have access</span></div>
+            <button id="refresh" class="secondary"><svg class="icon" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg>Refresh</button>
+          </div>
+          <div class="blank">
+            <svg viewBox="0 0 240 162" width="220" aria-hidden="true">
+              <ellipse cx="120" cy="130" rx="94" ry="20" fill="#161929" stroke="#2b3049"/>
+              <path d="M55 116V51q0-7 7-7h35l13 14h66q7 0 7 7v51" fill="#363b7b" stroke="#8287e8" stroke-width="2"/>
+              <g transform="rotate(9 124 80)"><rect x="93" y="22" width="76" height="91" rx="6" fill="#20263f" stroke="#858bec" stroke-width="2"/>
+              <path d="M107 40h27m-27 10h48m-48 10h43" stroke="#a5a7fa" stroke-width="3" stroke-linecap="round"/></g>
+              <path d="M56 127 43 78q-2-8 6-8h56l11 10h73q8 0 6 8l-12 39q-1 5-8 5H64q-7 0-8-5Z" fill="#262956" stroke="#8e93f9" stroke-width="2"/>
+              <path d="M109 105h22m-8-8 8 8-8 8M192 39h12m-6-6v12" stroke="#52d8ed" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+              <circle cx="37" cy="52" r="3" fill="#8287ef"/>
+            </svg>
+            <h2>Your workspace is empty</h2>
+            <p>Document import isn’t available in this development build.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+    <footer class="status"><div class="inline" aria-live="polite"><span id="live">API unchecked</span><span id="ready">Database unchecked</span></div><time id="checked"></time></footer>
+  </div>
+</body>
+</html>
